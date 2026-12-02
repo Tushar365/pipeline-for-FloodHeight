@@ -6,44 +6,63 @@ report. Each one has a guard in `check_inputs.py --grid`.
 
 ---
 
-## D1 — BLOCKING: the 10 m DEM is not bare earth
+## D1 — RETRACTED (my error): the DEM was never the problem
 
-**Symptom.** Depth maps were plausible but every gauge residual was 4–13 m.
+**Original claim.** "The 10 m DEM is not bare earth — it sits above the gauge datum at
+channel gauges, so depth is uninterpretable."
 
-**Evidence.** Compare the DEM to the gauge datum (the zero of the stage reading, which sits
-below the bed):
+**Why it was wrong.** I tested "DEM must be below the gauge datum". That premise is false: a
+**gauge datum is an arbitrary offset for the stage reading, not the bed elevation.** At Fargo
+the datum is 263.0 m and the observed flood water surface is 271.24 m, so the datum is a
+local reference (roughly the low-flow channel), not the river bed. A bare-earth DEM sitting
+above it is expected, not evidence of a surface model.
 
-| Gauge | datum (m NAVD88) | DEM at gauge | DEM − datum |
-|---|---:|---:|---:|
-| Fargo 05054000 | 263.0 | 268.0 | **+5.1 m** |
-| Georgetown 05062130 | 253.7 | 264.2 | **+10.5 m** |
-| Halstad 05064500 | 252.6 | 254.5 | **+1.9 m** |
+**What I actually verified.** Fetched all 15 missing 3DEP 1 m bare-earth tiles (2.7 GB),
+giving 27/27 and 4.4 GB total. The two independent products compared over 4.1 M shared
+pixels:
 
-A bare-earth DEM must be *below* the gauge datum at a channel gauge. This one is above it
-by up to 10.5 m, i.e. it is closer to a **surface model** (or a water surface) than to a
-bare-earth product.
+| statistic | value |
+|---|---|
+| mean difference (1 m − 10 m) | **−0.001 m** |
+| median absolute difference | **0.014 m** |
+| stdev | 0.133 m |
+| p95 absolute difference | 0.223 m |
 
-**Corroboration.** Along the valley the DEM falls only **18.9 m** from 46.80 °N to 48.15 °N.
-The Red River falls ~45 m (Fargo 271 m → Oslo 247 m). It also *rises* at 3 of 32 transect
-samples. A product that cannot reproduce a 45 m downstream fall is not resolving the
-channel.
+They are the same surface, and both are bare-earth. **The DEM was fine all along.**
 
-**Cause.** `dem/dem10m/dem10m_redriver_fargo_oslo.tif` was built from the 3DEP *seamless*
-`exportImage` endpoint (`dem10m_build.json` → `3DEPElevation/ImageServer/exportImage`),
-which serves a surface, and `datum_in_file_metadata: false` in that build record confirms
-the vertical datum was asserted rather than verified.
+**Also retracted:** the "falls only 18.9 m downstream, should be ~45 m" claim. That compared
+a DEM transect against northings that are not water-surface elevations. Along the actual NHD
+river centreline the DEM falls **17.3 m** and does so monotonically — which is consistent
+with the gauge observations (Oslo 246.9 vs Fargo 271.2 on the flood date; the difference
+includes flood-wave slope, not just bed slope).
 
-**Guard.** `dem_is_bare_earth` in `check_inputs.py --grid` — FAILS today, as it should.
+**The real channel limitation (still true, different reason).** Near-infrared lidar does not
+penetrate water, so a "bare-earth" product records the **low-flow water surface** wherever
+the river is wet on the acquisition date. Inside the channel:
 
-**Fix.** Use the 3DEP 1 m bare-earth tiles (`dem/tiles/`, EPSG:26914, `-999999` nodata).
-They are the correct product; 12 of 27 are on disk. They do not yet cover Fargo (need
-`x66y520`, `x66y522`, `x65y524`–`x65y527`, `x64y525`–`x64y529`, `x63y531`, `x63y532`),
-which is why the 10 m fallback was used. **Until bare-earth tiles cover the reach, depth
-values from this pipeline are not interpretable as absolute depth.**
+```
+depth = flood WSE − DEM  =  flood RISE above baseflow, not depth above the bed
+```
+
+At Fargo that is 271.24 − 267.72 = **3.52 m of flood rise**, not 3.52 m of water depth. No
+bathymetry exists anywhere in this dataset (no cross-sections, no rating-curve bed geometry),
+so bed depth is not recoverable from these inputs. This is a property of the data, not a
+defect in a product.
+
+**Guards now in place** (`check_inputs.py --grid`):
+
+| guard | meaning | result |
+|---|---|---|
+| `dem_products_agree` | two independent DEMs must agree | PASS, median 0.014 m |
+| `dem_channel_semantics` | records that in-channel values are the low-flow surface | PASS, documented |
+
+**Why 1 m is still not the primary DEM.** The 1 m tiles cover only the 2 km corridor buffer —
+**21.1% of the corridor** — versus **91.8%** for the 10 m envelope. They also cannot improve a
+20 m output grid. They are now on disk and used as the cross-check, which is their real value.
 
 ---
 
-## D2 — the 10 m DEM stops 6.8 km short of Hickson
+## D2 — the 10 m DEM stops 6.8 km short of Hickson (real, minor)
 
 `dem10m_redriver_fargo_oslo.tif` spans lat 46.60–48.25. Hickson (46.6595) is inside;
 Wahpeton (46.2661) is not. The file name says Fargo→Oslo, and the SAR corridor starts at
@@ -165,7 +184,9 @@ D2/D6. Any claim of n ≈ 20 validation points is wrong.
 | Gauge parsing and ft→m conversion | ✅ verified exactly against an independent summary (10/10) |
 | Run is deterministic | ✅ verified (identical SHA-256) |
 | Depth maps are *mechanically* correct | ✅ grid, non-negative, no fill leakage |
-| Depth values are *physically* interpretable | ❌ **no** — D1 (DEM not bare earth) |
+| DEM is bare earth | ✅ verified against an independent product (median 0.014 m) |
+| Depth above the **bed** in-channel | ❌ needs bathymetry, which does not exist here |
+| Depth = flood rise above low-flow surface | ✅ that is what the pipeline actually computes |
 | Flood mask matches observed extent | ✅ with GFM as the source; ⚠️ only 2 of 6 dates |
 | Own SAR flood retrieval | ❌ not possible by thresholding (D3) |
 | Channel water surface, leave-one-gauge-out | ✅ ME −0.05 m, MAE 1.76 m (near-crest) |

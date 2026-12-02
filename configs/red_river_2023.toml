@@ -89,8 +89,13 @@ path          = "context/nlcd2021_landcover_reach.tif"
 water_classes = [11, 12]
 
 [dem]
+# 10 m envelope is primary: 91.8% valid over the corridor vs 21.1% for the 1 m mosaic
+# (1 m tiles cover only the 2 km corridor buffer, not the whole floodplain).
+# The 1 m tiles are fetched and cross-checked: they agree to a median 0.014 m, proving
+# both are bare earth. At a 20 m output grid, 1 m source detail is resampled away anyway,
+# so 1 m would only matter if [grid].res_m were reduced.
+# Set tiles_glob to use the 1 m mosaic where it exists.
 primary     = "dem/dem10m/dem10m_redriver_fargo_oslo.tif"
-# optional high-res; only 12 of 27 tiles present so left empty by default
 tiles_glob  = ""
 resampling  = "bilinear"
 nodata      = -9999.0

@@ -127,10 +127,21 @@ depth-dependent uncertainty band widens in-channel rather than being quoted as o
 needs a bare-earth DEM (see D1); with a surface-model DEM the channel depth is biased low
 by the DEM's own height error.
 
-## 6b. Channel depth — known limitation
+## 6b. Channel depth — what the number actually means
 
-Inside the river channel, `Z` is the *water surface as flown*, not the bed. `W − Z` therefore
-under-reports depth in the thalweg, and the bias grows with depth. Two options, both explicit:
+Near-infrared lidar does not penetrate water, so `Z` inside the channel is the **low-flow
+water surface on the DEM acquisition date**, not the bed. Therefore:
+
+```
+in-channel D = flood WSE − low-flow WSE = flood RISE above baseflow
+```
+
+At Fargo on 2023-04-26 that is 271.24 − 267.72 = 3.52 m of flood rise. It is **not** 3.52 m
+of water depth. There is no bathymetry in this dataset (no cross-sections, no rating-curve
+bed geometry), so bed depth cannot be computed from these inputs by any method.
+Outside the channel the DEM is ordinary bare earth and `D` is a real depth.
+
+Two options for real bed depth, both needing new data:
 
 | Option | Mechanism | Status |
 |---|---|---|

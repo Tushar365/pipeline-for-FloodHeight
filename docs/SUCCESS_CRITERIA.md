@@ -72,8 +72,9 @@ scene-time NWIS 63160 converted ft → m. Spatially held-out folds; never random
 
 **Hard limits, stated up front rather than discovered later:**
 
-- **Channel depth is not claimed.** FwDET cannot see the bed. Channel cells are nodata or
-  gauge-anchored; no RMSE target is set for the thalweg.
+- **Channel BED depth is not claimed.** Near-infrared lidar does not penetrate water, so the
+  DEM holds the low-flow water surface in-channel. The pipeline reports *flood rise above
+  baseflow*, and no target is set for depth above the bed. Bathymetry does not exist here.
 - **`rise` scene:** Grand Forks and Oslo are fill. n = 4 there at best, and no claim north of
   47.85 °N.
 - **n = 6, not n ≈ 20.** HWMs do not exist on this reach (verified: `[]`). AHPS crests are the

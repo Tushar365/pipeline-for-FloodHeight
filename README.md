@@ -9,10 +9,15 @@ fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
 
 Current state: extents come from GFM (2 of 6 dates), the channel water surface is
-gauge-anchored and leave-one-gauge-out validated (**ME −0.05 m, MAE 1.76 m**), and runs are
-deterministic. The remaining blocker is **D1: the 10 m DEM is not bare earth** (+5 to
-+10 m above the gauge datum at channel gauges), so depth magnitudes are still not
-interpretable even though the water surface is.
+gauge-anchored and leave-one-gauge-out validated (**ME −0.05 m, MAE 1.76 m**), runs are
+deterministic, and the DEM is verified bare-earth against an independent product
+(median difference 0.014 m).
+
+**Read the semantics carefully.** Near-infrared lidar does not penetrate water, so the DEM
+holds the *low-flow water surface* in the channel. In-channel the pipeline therefore reports
+**flood rise above baseflow**, not depth above the bed. Bed depth is not recoverable — no
+bathymetry exists in this dataset. This is documented in `docs/DATA_DEFECTS.md` D1
+(which also retracts an earlier, incorrect diagnosis of mine).
 
 ## Where this lives
 
