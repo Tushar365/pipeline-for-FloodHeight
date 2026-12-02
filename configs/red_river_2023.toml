@@ -1,0 +1,121 @@
+# Red River of the North — Fargo ND to Oslo MN, 2023 spring flood
+# Target: water-surface elevation (NAVD88 m) and flood depth (m).
+
+[run]
+run_id      = "rr2023_v1"
+code_version = "v0.1"
+# data_root is relative to repo root, i.e. flood-depth-pipeline\data
+data_root   = ".."
+out_root    = "outputs/runs"
+
+[aoi]
+# lon/lat WGS84, west, south, east, north
+bbox          = [-97.25, 46.60, -96.65, 48.25]
+reach_km      = 151.2
+half_width_km = 5.0
+
+[grid]
+# Canonical analysis grid. SAR native CRS and resolution. Do not change per scene.
+crs    = "EPSG:32614"
+res_m  = 20.0
+
+[[scenes]]
+name           = "autumn2022_reference"
+utc            = "2022-11-09T00:15:53Z"
+role           = "reference"
+# 20 m segments present in rtc20m\: 2,3,4_p1,4_p2,5,6_p1,6_p2
+segments       = ["seg2", "seg3", "seg4_p1", "seg4_p2", "seg5", "seg6_p1", "seg6_p2"]
+valid_aoi_north = 48.25
+vh_threshold_db = -17.0
+vv_threshold_db = -12.0
+
+[[scenes]]
+name           = "rise"
+utc            = "2023-04-14T00:15:42Z"
+role           = "rise"
+segments       = ["seg2", "seg3", "seg4_p1", "seg4_p2", "seg5", "seg6_p1", "seg6_p2"]
+# Verified: fill north of ~47.85N; Grand Forks and Oslo are FILL in final_gauge_coverage.json
+valid_aoi_north = 47.85
+vh_threshold_db = -17.0
+vv_threshold_db = -12.0
+
+[[scenes]]
+name           = "near_crest"
+utc            = "2023-04-26T00:15:51Z"
+role           = "peak"
+segments       = ["seg2", "seg3", "seg4_p1", "seg4_p2", "seg5", "seg6_p1", "seg6_p2"]
+valid_aoi_north = 48.25
+vh_threshold_db = -17.0
+vv_threshold_db = -12.0
+
+[[scenes]]
+name           = "falling_limb"
+utc            = "2023-05-08T00:15:52Z"
+role           = "recession"
+segments       = ["seg2", "seg3", "seg4_p1", "seg4_p2", "seg5", "seg6_p1", "seg6_p2"]
+valid_aoi_north = 48.25
+vh_threshold_db = -17.0
+vv_threshold_db = -12.0
+
+[[scenes]]
+name           = "post_flood"
+utc            = "2023-06-01T00:15:53Z"
+role           = "reference_post"
+segments       = ["seg2", "seg3", "seg4_p1", "seg4_p2", "seg5", "seg6_p1", "seg6_p2"]
+valid_aoi_north = 48.25
+vh_threshold_db = -17.0
+vv_threshold_db = -12.0
+
+[mask]
+method           = "vh_threshold"   # vh_threshold | gfm
+speckle_disk_px  = 1
+# Drop connected components smaller than this. SAR speckle produces many single-pixel
+# blobs whose boundaries are noise, not shoreline.
+min_component_px = 50
+
+[permanent_water]
+enabled        = false             # BLOCKED: on-disk tile is 30-40N, AOI is 46.6-48.25N
+occurrence     = "permanent_water/occurrence_100W_40Nv1_4_2021.tif"
+seasonality    = "permanent_water/seasonality_100W_40Nv1_4_2021.tif"
+occurrence_pct = 50
+
+[landcover]
+path          = "context/nlcd2021_landcover_reach.tif"
+water_classes = [11, 12]
+
+[dem]
+primary     = "dem/dem10m/dem10m_redriver_fargo_oslo.tif"
+# optional high-res; only 12 of 27 tiles present so left empty by default
+tiles_glob  = ""
+resampling  = "bilinear"
+nodata      = -9999.0
+
+[fwdet]
+interp_method    = "linear"        # linear | nearest_smooth
+search_radius_px = 150
+cost_raster      = true
+coastal_filter   = true
+
+[channel]
+enabled = false                    # see docs/METHOD.md section 6
+
+[uncertainty]
+shallow_m       = 0.15
+deep_m          = 0.80
+deep_threshold_m = 1.0
+
+[validation]
+gauges_glob  = "usgs_gauges/*_iv_63160_flood_window.rdb"
+gauge_lonlat = "_logs/gauge_lonlat.json"
+scenes_json  = "sentinel1/scene_water_levels.json"
+unit_factor  = 0.3048              # ft above NAVD88 -> m
+method       = "spatial_holdout"
+folds        = 5
+# in-reach: Hickson to Oslo per docs/DATA_REQUIREMENTS.md
+in_reach     = ["05054000", "05062130", "05064500", "05070000", "05082500", "05083500"]
+
+[gfm]
+# Only these two dates intersect the study reach. Cross-check only, never truth.
+extent_glob = "flood_extent/gfm/ENSEMBLE_FLOOD_2023*.tif"
+flood_classes = [1, 2, 3]
+nodata = 255

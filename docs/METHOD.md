@@ -1,0 +1,140 @@
+# Method
+
+Target quantity: **water-surface elevation (WSE)** in NAVD88 metres, and **depth** = WSE − DEM.
+FwDET v2.0 (Cohen et al. 2019) with the two v2.0 additions the CSIRO reference implementation
+lacks: a cost-raster barrier and a coastal filter.
+
+## 0. Notation
+
+| Symbol | Meaning |
+|---|---|
+| `M` | boolean flood mask on the canonical grid |
+| `Z` | bare-earth DEM on the canonical grid (m, NAVD88) |
+| `∂M` | boundary cells of `M` |
+| `W` | water-surface elevation field (m, NAVD88) |
+| `D` | water depth = `W − Z`, clipped at 0 |
+
+## 1. Flood mask (`s01_mask`)
+
+Input: VV and VH gamma-0 backscatter for one scene.
+
+```
+valid = (VV > 0) & (VH > 0)          # both polarities; rejects the -32768 fill
+M_raw = valid & (VH < t_vh)          # default t_vh = -17 dB, configurable per scene
+M     = open(M_raw, disk=1)          # remove single-pixel speckle
+```
+
+VV is retained for the `s05` cross-check (`VV < -12 dB` should agree with `VH` on >85% of `M`).
+Thresholds are **per-scene config values**, not constants — the snow assessment in the manifest
+shows all 2023 pre-crest scenes were snow-covered, so a database-derived threshold will not
+transfer between dates.
+
+- `rise` scene: restrict to `lat < 47.85` — north of that is fill (verified: `rise_vv_seg5` is
+  0.7 % `-32768`; `final_gauge_coverage.json` marks GrandForks/Oslo `FILL`).
+- GFM extent (`flood_extent\gfm\*.tif`, classes 1–3) is an **independent cross-check only**,
+  available for 2 of 6 dates.
+
+## 2. Remove permanent water (`s02_watermask`)
+
+```
+M_flood = M & ~(JRC_occurrence >= 50%) & ~(NLCD in {11, 12})
+```
+
+Rationale: false positives concentrate on permanent river/lake surfaces. This is the
+"permanent water correction" stage present in the reference implementation.
+
+> **Blocked:** the JRC tiles on disk cover 30–40 °N; the reach is 46.6–48.3 °N. Until the
+> correct `..._50N...` tile is downloaded, `s02` runs with `permanent_water.enabled = false`
+> and records that in the manifest.
+
+## 3. Boundary WSE (`s03_fwdet` part 1)
+
+```
+∂M   = M & ~erode(M)                       # 1-pixel inner boundary
+Zb   = Z[∂M]                               # boundary elevations = WSE samples
+```
+
+The boundary is *inside* the water mask, so `Zb` approximates the water surface where it meets
+land. Per v2.0 we add a **cost-raster barrier**: boundary cells adjacent to a permanent-water
+or steep-slope pixel are excluded, because there the "shoreline" is the channel bank, not the
+flood edge.
+
+## 4. Interpolate the WSE surface (`s03_fwdet` part 2)
+
+```
+W = interpolate(Zb at ∂M, method='linear', fill=NaN) over the full grid
+```
+
+- `linear` (default), `nearest` + Gaussian smoothing, are both supported; the method is recorded
+  in the manifest.
+- Cells that remain `NaN` after interpolation are **outside the flood**, and are set to nodata
+  rather than extrapolated. Extrapolating is what produces the "depth in every low spot"
+  artefact.
+- v2.0 **coastal filter**: drop connected components of `M` that touch the grid edge without
+  also touching a DEM-valid boundary (disconnected-water removal).
+
+## 5. Depth
+
+```
+D = max(W - Z, 0)
+D[~M] = NaN
+D[Z == DEM_nodata] = NaN
+```
+
+## 6. Channel depth — known limitation
+
+Inside the river channel, `Z` is the *water surface as flown*, not the bed. `W − Z` therefore
+under-reports depth in the thalweg, and the bias grows with depth. Two options, both explicit:
+
+| Option | Mechanism | Status |
+|---|---|---|
+| A. Gauge-anchored channel | set `W` in-channel to the scene-time gauge WSE (bilinear along the mainstem) | planned, `s04` |
+| B. Bathymetry raster | add a bed-elevation correction if one is ever acquired | not available |
+
+If neither is enabled, `s04` writes channel cells as **nodata** and the uncertainty band widens
+to ±0.8 m there. We do not silently report an unvalidated channel depth.
+
+## 7. Uncertainty (`s05`)
+
+Depth-dependent, from the measured error structure:
+
+```
+σ(D) = 0.15 m                 for D < 1.0 m
+σ(D) = 0.15 + (0.65/9)·(D-1)  for 1.0 <= D < 10 m
+σ(D) = 0.80 m                 for D >= 10 m
+```
+
+Published as `{scene}_depth_sigma.tif` and summarised per class (shallow / mid / deep,
+channel / floodplain) in the validation CSV. A single MAE is explicitly **not** reported.
+
+## 8. Validation (`s06_validate`)
+
+Truth = scene-time gauge WSE from NWIS parameter **63160** (feet above NAVD88; ×0.3048).
+AHPS crests are **not** truth — they reproduce USGS 63160 to 0.000 ft, i.e. they are the same
+measurement. HWMs do not exist on this reach (`stn_hwm_reach_subset.json` is `[]`), so the
+ceiling is **n = 6 in-reach gauges**, not n ≈ 20.
+
+```
+for each spatial fold f:                 # folds are blocks along the river, not random pixels
+    fit  : any bias correction / channel interpolation on folds != f
+    score: residual = W_gauge - W_predicted at gauges in fold f
+```
+
+Reported per scene: n, ME, MAE, RMSE, P95 |error|, and a per-depth-class breakdown.
+Random-pixel CV is forbidden: neighbouring pixels are not independent and it inflates scores.
+
+## 9. Reference implementation to lift
+
+`flood-depth-research\code\water-depth-estimation\hydrological_connectivity\processing\fwdet_task.py`
+(one file, standard scientific Python). What to change when lifting:
+
+| Reference | Change |
+|---|---|
+| Hard-coded `EPSG:3577` | parameterise CRS; we use EPSG:32614 |
+| `gdal`/`WarpedVRT` per call | warp once to the canonical grid, reuse |
+| `np.ma` masked arrays throughout | explicit `valid` boolean; masked arrays leak through `np.where` |
+| No cost raster, no coastal filter | add both (§3, §4) |
+| Writes COG with `nodata=nan` | write `nodata=-9999`; NaN nodata is unreadable in QGIS/ArcGIS |
+| Reads whole DEM per tile | windowed reads; 1 m tiles are 10 012 x 10 012 |
+
+Not reused: the `mdb_fwdet` dask/S3 layer, `.env` config, MDB region hard-coding.

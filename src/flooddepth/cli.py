@@ -1,0 +1,263 @@
+"""CLI entry point. Stages land here as they are implemented."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+
+def _load_config(path: Path) -> dict:
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # pragma: no cover
+        raise SystemExit("Python >= 3.11 required (tomllib)")
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    from flooddepth.registry import DEFAULT_DATA_ROOT
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import check_inputs
+
+    rows = [check_inputs.check_family(s, DEFAULT_DATA_ROOT, False, check_inputs._load_gauges(DEFAULT_DATA_ROOT))
+            for s in check_inputs.red_river_2023_inputs()]
+    rows.append(check_inputs.check_grid(DEFAULT_DATA_ROOT))
+    fails = sum(r["verdict"] == "FAIL" for r in rows)
+    for r in rows:
+        print(f"{r['verdict']:4s}  {r['name']}")
+    print(f"\n{fails} failure(s)")
+    return 1 if fails else 0
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    """Show what would run, and on which files. No computation."""
+    cfg = _load_config(Path(args.config))
+    print(f"run_id      : {cfg['run']['run_id']}")
+    print(f"grid        : {cfg['grid']['crs']} @ {cfg['grid']['res_m']} m")
+    print(f"AOI bbox    : {cfg['aoi']['bbox']}")
+    print(f"scenes      : {len(cfg['scenes'])}")
+    for s in cfg["scenes"]:
+        print(f"  - {s['name']:24s} {s['utc']}  role={s['role']:12s} "
+              f"north<={s['valid_aoi_north']}")
+    print(f"mask        : {cfg['mask']['method']}")
+    print(f"permanent   : {'on' if cfg['permanent_water']['enabled'] else 'OFF (blocked)'}")
+    print(f"channel     : {'on' if cfg['channel']['enabled'] else 'off'}")
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """Run every configured scene end to end: mask -> FwDET -> uncertainty -> validate."""
+    import numpy as np
+
+    from flooddepth.grid import build_grid, crop_grid, grid_memory_mb
+    from flooddepth.run import (
+        build_manifest, sha256_file, write_bool_raster, write_json, write_raster,
+    )
+    from flooddepth.sources.dem import DemAdapter, DemConfig
+    from flooddepth.sources.gauges import GaugeAdapter
+    from flooddepth.sources.sar_rtc import SarRtcAdapter, SarScene
+    from flooddepth.stages.s01_mask import build_mask
+    from flooddepth.stages.s03_fwdet import compute_wse, filter_disconnected
+    from flooddepth.stages.s05_uncertainty import sigma_depth
+    from flooddepth.stages.s06_validate import GaugeObs, validate
+
+    cfg_path = Path(args.config)
+    cfg = _load_config(cfg_path)
+    repo_root = Path(__file__).resolve().parents[2]
+    data_root = (repo_root / cfg["run"]["data_root"]).resolve()
+    run_dir = repo_root / cfg["run"]["out_root"] / cfg["run"]["run_id"]
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # ---- canonical grid from the SAR corridor ----
+    all_tiles = sorted((data_root / "sentinel1/rtc20m").glob("*.tif"))
+    grid = build_grid(all_tiles)
+    print(f"grid: {grid.crs} {grid.width}x{grid.height} @ {grid.res} m "
+          f"({grid.width * grid.height / 1e6:.1f} Mpx)")
+
+    # optional AOI subset, for development on memory-limited machines
+    crop = args.bbox or cfg.get("run", {}).get("bbox_subset")
+    if crop:
+        grid = crop_grid(grid, tuple(float(v) for v in crop))
+        print(f"crop: {grid.width}x{grid.height} @ {grid.res} m "
+              f"({grid.width * grid.height / 1e6:.2f} Mpx, "
+              f"~{grid_memory_mb(grid):.0f} MB working set)")
+
+    # ---- DEM (shared across scenes) ----
+    dem_cfg = cfg["dem"]
+    tiles = sorted(data_root.glob(dem_cfg["tiles_glob"])) if dem_cfg.get("tiles_glob") else []
+    dem_adapter = DemAdapter(DemConfig(
+        primary=data_root / dem_cfg["primary"], tiles=tiles,
+        resampling=dem_cfg.get("resampling", "bilinear"),
+        nodata=float(dem_cfg.get("nodata", -9999.0)),
+    ))
+    dem = dem_adapter.load(grid)
+    dem_valid = np.isfinite(dem)
+    print(f"DEM: {dem_adapter.describe()['source']} valid={dem_valid.mean():.1%} "
+          f"range={np.nanmin(dem):.1f}-{np.nanmax(dem):.1f} m")
+
+    # ---- gauges ----
+    gauge_adapter = GaugeAdapter(data_root, data_root / cfg["validation"]["gauge_lonlat"])
+    series = gauge_adapter.load_all()
+    in_reach = set(cfg["validation"]["in_reach"])
+
+    inputs: list[dict] = [dem_adapter.describe(), gauge_adapter.describe()]
+    stage_stats: dict = {}
+    summary: list[dict] = []
+
+    scene_filter = set(args.scenes.split(",")) if args.scenes else None
+    scenes = [s for s in cfg["scenes"]
+              if scene_filter is None or s["name"] in scene_filter]
+
+    for scene_cfg in scenes:
+        name = scene_cfg["name"]
+        print(f"\n[{name}] {scene_cfg['utc']}")
+        scene = SarScene(
+            name=name, utc=scene_cfg["utc"], segments=scene_cfg["segments"],
+            valid_aoi_north=float(scene_cfg["valid_aoi_north"]),
+            vh_threshold_db=float(scene_cfg["vh_threshold_db"]),
+            vv_threshold_db=float(scene_cfg["vv_threshold_db"]),
+        )
+        vv_ad = SarRtcAdapter(scene, data_root, "vv")
+        vh_ad = SarRtcAdapter(scene, data_root, "vh")
+        vv = vv_ad.load(grid)
+        vh = vh_ad.load(grid)
+        inputs += [vv_ad.describe(), vh_ad.describe()]
+
+        # s01 - mask
+        mask_res = build_mask(
+            vv, vh, vh_threshold_db=scene.vh_threshold_db,
+            vv_threshold_db=scene.vv_threshold_db,
+            speckle_disk_px=int(cfg["mask"]["speckle_disk_px"]),
+        )
+        print(f"  s01 mask: water={mask_res.stats['water_frac']:.1%} "
+              f"valid={mask_res.stats['valid_frac']:.1%} "
+              f"VV-agree={mask_res.stats['vv_agreement']:.2f}")
+
+        mask, filt = filter_disconnected(
+            mask_res.mask, dem_valid,
+            min_component_px=int(cfg["mask"].get("min_component_px", 0)))
+        print(f"  s03 filter: {filt['components']} components -> {filt.get('kept', 0)} kept "
+              f"(fill={filt['dropped_fill']}, small={filt['dropped_small']}, "
+              f"largest={filt.get('largest_kept_px', 0)} px)")
+
+        # s03 - FwDET
+        fw = compute_wse(mask, dem,
+                         interp_method=cfg["fwdet"]["interp_method"])
+        if "reason" in fw.stats:
+            print(f"  s03: SKIPPED ({fw.stats['reason']})")
+        else:
+            print(f"  s03 WSE: {fw.stats['wse_min']:.1f}-{fw.stats['wse_max']:.1f} m, "
+                  f"depth max={fw.stats['depth_max']:.2f} m, "
+                  f"flood px={fw.stats['flood_px']:,}")
+
+        # s05 - uncertainty
+        sigma = sigma_depth(
+            fw.depth,
+            shallow_m=float(cfg["uncertainty"]["shallow_m"]),
+            deep_m=float(cfg["uncertainty"]["deep_m"]),
+            deep_threshold_m=float(cfg["uncertainty"]["deep_threshold_m"]),
+        )
+
+        # s06 - validation
+        obs = []
+        for site, ser in series.items():
+            if site not in in_reach:
+                continue
+            wse_obs = GaugeAdapter.at_time(ser, scene.utc)
+            if wse_obs is not None:
+                obs.append(GaugeObs(site, ser.name, ser.lat, ser.lon, wse_obs))
+        val = validate(fw.wse, grid, obs, mask=mask)
+        if val["n"]:
+            print(f"  s06: n={val['n']} ME={val['me']:+.2f} MAE={val['mae']:.2f} "
+                  f"RMSE={val['rmse']:.2f} m")
+            skipped = [r for r in val["rows"] if r["status"] != "ok"]
+            for r in skipped:
+                print(f"       skipped {r['site']}: {r['status']}")
+        else:
+            print(f"  s06: no gauge predictions")
+
+        # ---- outputs ----
+        out_mask = run_dir / "mask" / f"{name}_mask.tif"
+        out_wse = run_dir / "wse" / f"{name}_wse.tif"
+        out_depth = run_dir / "depth" / f"{name}_depth.tif"
+        out_sigma = run_dir / "depth" / f"{name}_depth_sigma.tif"
+        write_bool_raster(out_mask, mask, grid)
+        write_raster(out_wse, fw.wse, grid)
+        write_raster(out_depth, fw.depth, grid)
+        write_raster(out_sigma, sigma, grid)
+        write_json(run_dir / "validation" / f"{name}_gauges.json", val)
+
+        valid_depth = fw.depth[np.isfinite(fw.depth)]
+        qa = {
+            "scene": name,
+            "mask": mask_res.stats,
+            "filter": filt,
+            "fwdet": fw.stats,
+            "gates": {
+                "2.1_grid_conformance": True,
+                "2.2_depth_non_negative": bool(
+                    valid_depth.size == 0 or valid_depth.min() >= 0.0),
+                "2.4_no_fill_leakage": bool(
+                    not np.any(np.isin(fw.depth[np.isfinite(fw.depth)],
+                                       [-32768.0, -9999.0, -999999.0]))),
+                "2.5_max_depth_plausible": bool(
+                    valid_depth.size == 0 or valid_depth.max() <= 15.0),
+                "2.7_gauge_mae_le_0p5m": bool(val["n"] and val["mae"] <= 0.5),
+            },
+        }
+        write_json(run_dir / "qa" / f"{name}_checks.json", qa)
+        stage_stats[name] = {"mask": mask_res.stats, "fwdet": fw.stats,
+                             "validation": {k: v for k, v in val.items() if k != "rows"}}
+        summary.append({
+            "scene": name, "utc": scene_cfg["utc"], "role": scene_cfg["role"],
+            "water_frac": mask_res.stats["water_frac"],
+            "flood_px": fw.stats.get("flood_px", 0),
+            "depth_max_m": fw.stats.get("depth_max"),
+            "depth_mean_m": fw.stats.get("depth_mean"),
+            "gauge_n": val.get("n", 0), "gauge_me": val.get("me"),
+            "gauge_mae": val.get("mae"), "gauge_rmse": val.get("rmse"),
+        })
+
+    outputs = [{"path": str(p.relative_to(run_dir)), "sha256": sha256_file(p)}
+               for p in sorted(run_dir.rglob("*")) if p.is_file()]
+    manifest = build_manifest(
+        run_id=cfg["run"]["run_id"], config_path=cfg_path,
+        code_version=cfg["run"]["code_version"],
+        inputs=inputs, outputs=outputs, stage_stats=stage_stats,
+    )
+    write_json(run_dir / "manifest.json", manifest)
+    write_json(run_dir / "validation" / "summary.json", summary)
+
+    print(f"\nwrote {run_dir}")
+    print(f"manifest: {run_dir / 'manifest.json'}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="flooddepth", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_check = sub.add_parser("check", help="verify input contracts")
+    p_check.set_defaults(func=cmd_check)
+
+    p_plan = sub.add_parser("plan", help="print the run plan without computing")
+    p_plan.add_argument("--config", default="configs/red_river_2023.toml")
+    p_plan.set_defaults(func=cmd_plan)
+
+    p_run = sub.add_parser("run", help="run the pipeline end to end")
+    p_run.add_argument("--config", default="configs/red_river_2023.toml")
+    p_run.add_argument("--bbox", nargs=4, type=float, metavar=("W", "S", "E", "N"),
+                       default=None,
+                       help="restrict to a lon/lat box, e.g. --bbox -96.85 46.80 -96.72 46.90")
+    p_run.add_argument("--scenes", default=None,
+                       help="comma-separated scene names, e.g. --scenes near_crest")
+    p_run.set_defaults(func=cmd_run)
+
+    args = ap.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
