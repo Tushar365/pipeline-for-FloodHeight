@@ -3,7 +3,7 @@
 Water-surface elevation (WSE) and flood depth, in NAVD88 metres, from Sentinel-1 RTC
 imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → depth = WSE − DEM.
 
-**Status:** `v0.3` — runs end to end on the **full 19.6 Mpx corridor in ~150 s** with a
+**Status:** `v0.4` — runs end to end on the **full 19.6 Mpx corridor in ~131 s** with a
 fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
@@ -39,6 +39,8 @@ flood-depth-pipeline\
 ```powershell
 cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
 $env:PYTHONPATH = "$PWD\src"
+#.venv is already created with numpy/scipy/rasterio/pytest
+.\venv\Scripts\python.exe -m pytest tests -q      # 30 tests
 
 # 1. Verify every declared input against its contract (rasterio needed for --grid)
 python scripts\check_inputs.py --grid
@@ -72,6 +74,7 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Cold-start reproduction, step by step |
 | [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Run times, memory budget, small-AOI testing |
 | [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) | **Input defects and what may/may not be claimed** |
+| [`docs/GAP_AUDIT.md`](docs/GAP_AUDIT.md) | **What is missing, what was fixed, what is deliberately not done** |
 
 ## Design rules
 

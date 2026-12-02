@@ -79,14 +79,21 @@ speckle_disk_px  = 1
 min_component_px = 50
 
 [permanent_water]
-enabled        = false             # BLOCKED: on-disk tile is 30-40N, AOI is 46.6-48.25N
-occurrence     = "permanent_water/occurrence_100W_40Nv1_4_2021.tif"
-seasonality    = "permanent_water/seasonality_100W_40Nv1_4_2021.tif"
+enabled        = true
+# 50N tiles (100% reach overlap). The 40N tiles remain on disk but do not cover the AOI.
+occurrence     = "permanent_water/occurrence_100W_50Nv1_4_2021.tif"
+seasonality    = "permanent_water/seasonality_100W_50Nv1_4_2021.tif"
 occurrence_pct = 50
+max_months     = 10                # seasonality: >=10 of 12 months = permanent
 
 [landcover]
 path          = "context/nlcd2021_landcover_reach.tif"
 water_classes = [11, 12]
+# Drop NLCD open water (11): GFM maps permanent river separately, so keeping it
+# would double-count the channel as flood.
+# Do NOT drop developed/barren classes: they do flood, and removing them shattered a
+# contiguous 9-component flood into 467 fragments (see s02_watermask.py).
+also_open_water = true
 
 [dem]
 # 10 m envelope is primary: 91.8% valid over the corridor vs 21.1% for the 1 m mosaic
@@ -109,6 +116,7 @@ interp_method    = "edt"
 smooth_sigma     = 2.0             # used by "edt" only
 search_radius_px = 150
 cost_raster      = true
+slope_max_deg    = 10.0            # boundary cells steeper than this are not shorelines
 coastal_filter   = true
 
 [channel]

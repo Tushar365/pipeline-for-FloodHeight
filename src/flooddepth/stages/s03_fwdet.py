@@ -212,3 +212,73 @@ def compute_wse(mask: np.ndarray, dem: np.ndarray, *,
         "interp_method": interp_method,
     }
     return FwdetResult(wse=wse, depth=depth, stats=stats)
+
+
+# --------------------------------------------------------------------------------------
+# v2.0 additions that METHOD section 3/4 requires
+# --------------------------------------------------------------------------------------
+
+def build_cost_barrier(mask: np.ndarray, permanent_water: np.ndarray | None,
+                       slope_deg: np.ndarray | None,
+                       slope_max_deg: float = 10.0) -> np.ndarray:
+    """Boundary cells that must NOT be used as WSE samples.
+
+    The v2.0 "cost raster" idea: on a shoreline that is a channel bank or a steep slope,
+    the DEM value is not the flood water surface, so using it corrupts the interpolation.
+    Returns a boolean array of cells to exclude from the boundary set.
+
+    Excluded when adjacent to permanent water (the "shore" is a river bank) or where the
+    local slope exceeds slope_max_deg (the "shore" is a bluff, not a flood edge).
+    """
+    from scipy import ndimage
+
+    barrier = np.zeros(mask.shape, dtype=bool)
+    if permanent_water is not None:
+        pw = permanent_water & np.isfinite(permanent_water) if permanent_water.dtype == "float32" \
+            else permanent_water
+        pw = np.asarray(pw, dtype=bool)
+        if pw.any():
+            barrier |= ndimage.binary_dilation(pw, np.ones((3, 3), dtype=bool))
+    if slope_deg is not None:
+        steep = np.isfinite(slope_deg) & (slope_deg > slope_max_deg)
+        if steep.any():
+            barrier |= ndimage.binary_dilation(steep, np.ones((3, 3), dtype=bool))
+    return barrier
+
+
+def coastal_filter(mask: np.ndarray, dem_valid: np.ndarray,
+                   min_component_px: int = 100,
+                   require_interior: bool = True) -> tuple[np.ndarray, dict]:
+    """Drop water components that look like edge artefacts.
+
+    v2.0's coastal filter: a component that touches the grid edge and has no interior
+    (DEM-valid) support is an artefact of the grid boundary, not observed water. Unlike
+    filter_disconnected this keeps components that touch the edge *and* extend inland.
+    """
+    from scipy import ndimage
+
+    labels, n = ndimage.label(mask)
+    if n == 0:
+        return mask, {"components": 0, "dropped": 0}
+
+    sizes = np.bincount(labels.ravel(), minlength=n + 1)
+    has_dem = ndimage.maximum(dem_valid.astype(np.uint8), labels, range(0, n + 1)) > 0
+    has_dem[0] = False
+
+    on_edge = np.zeros(n + 1, dtype=bool)
+    for edge in (labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]):
+        on_edge[np.unique(edge)] = True
+    on_edge[0] = False
+
+    keep = has_dem & (sizes >= max(1, min_component_px))
+    if require_interior:
+        keep &= ~(on_edge & (sizes < min_component_px * 10))
+    keep[0] = False
+
+    out = keep[labels]
+    return out, {
+        "components": int(n),
+        "kept": int(keep.sum()),
+        "dropped": int(n - keep.sum()),
+        "edge_touching_dropped": int((on_edge & ~keep)[1:].sum()),
+    }

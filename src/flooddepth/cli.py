@@ -51,7 +51,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     """Run every configured scene end to end: mask -> FwDET -> uncertainty -> validate."""
     import numpy as np
 
-    from flooddepth.grid import build_grid, crop_grid, grid_memory_mb
+    from flooddepth.grid import build_grid, crop_grid, grid_memory_mb, warp_to_grid
     from flooddepth.run import (
         build_manifest, sha256_file, write_bool_raster, write_json, write_raster,
     )
@@ -60,8 +60,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     from flooddepth.sources.gauges import GaugeAdapter
     from flooddepth.sources.sar_rtc import SarRtcAdapter, SarScene
     from flooddepth.stages.s01_mask import build_mask
-    from flooddepth.stages.s03_fwdet import compute_wse, compute_wse_edt, filter_disconnected
+    from flooddepth.stages.s03_fwdet import (
+        build_cost_barrier, coastal_filter, compute_wse, compute_wse_edt,
+        filter_disconnected,
+    )
     from flooddepth.stages.s05_uncertainty import sigma_depth
+    from flooddepth.stages.s02_watermask import (
+        remove_permanent_water, remove_unfloodable_landcover,
+    )
     from flooddepth.stages.s04_channel import build_channel_prior, load_river_mask
     from flooddepth.stages.s06_validate import GaugeObs, sample_raster_at, validate
 
@@ -107,6 +113,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     # ---- river centreline (for the channel prior) ----
     river_path = data_root / cfg["context"]["river_centrelines"] \
         if cfg.get("context", {}).get("river_centrelines") else None
+
+    # ---- static layers for s02 (loaded once) ----
+    occ = sea = nlcd = None
+    if cfg.get("permanent_water", {}).get("enabled", False):
+        occ_path = data_root / cfg["permanent_water"]["occurrence"]
+        sea_path = data_root / cfg["permanent_water"]["seasonality"]
+        if occ_path.exists():
+            occ, _ = warp_to_grid(occ_path, grid, resampling="nearest")
+        if sea_path.exists():
+            sea, _ = warp_to_grid(sea_path, grid, resampling="nearest")
+    if cfg.get("landcover", {}).get("path"):
+        lc_path = data_root / cfg["landcover"]["path"]
+        if lc_path.exists():
+            nlcd, _ = warp_to_grid(lc_path, grid, resampling="nearest")
 
     # ---- flood-extent source ----
     mask_method = cfg["mask"].get("method", "gfm")
@@ -167,20 +187,59 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"  s01 mask [vh_threshold]: water={mask_res.stats['water_frac']:.1%} "
                   f"VV-agree={mask_res.stats['vv_agreement']:.2f}")
 
+        # s02 - remove permanent water and unfloodable land cover
+        wm = remove_permanent_water(
+            raw_mask, occ,
+            occurrence_pct=float(cfg["permanent_water"].get("occurrence_pct", 50)),
+            seasonality=sea,
+            max_months=cfg["permanent_water"].get("max_months"),
+        )
+        lc = remove_unfloodable_landcover(
+            wm.mask, nlcd,
+            also_open_water=bool(cfg["landcover"].get("also_open_water", False)),
+        )
+        raw_mask = lc.mask
+        watermask_stats = {"jw": wm.stats, "nlcd": lc.stats}
+        print(f"  s02 watermask: -{wm.stats.get('removed_frac', 0):.1%} permanent water, "
+              f"-{lc.stats.get('removed_frac', 0):.1%} unfloodable lc "
+              f"-> {int(raw_mask.sum()):,} px")
+
         mask, filt = filter_disconnected(
             raw_mask, dem_valid,
             min_component_px=int(cfg["mask"].get("min_component_px", 0)))
+
+        cf = {"enabled": False}
+        if cfg["fwdet"].get("coastal_filter", False):
+            mask, cf = coastal_filter(
+                mask, dem_valid,
+                min_component_px=int(cfg["mask"].get("min_component_px", 100)))
+            cf["enabled"] = True
+            print(f"  s03 coastal filter: {cf['dropped']} dropped, "
+                  f"{cf['kept']} kept")
         print(f"  s03 filter: {filt['components']} components -> {filt.get('kept', 0)} kept "
               f"(fill={filt['dropped_fill']}, small={filt['dropped_small']}, "
               f"largest={filt.get('largest_kept_px', 0)} px)")
 
         # s03 - FwDET
+        barrier = None
+        if cfg["fwdet"].get("cost_raster", False):
+            gy, gx = np.gradient(np.where(np.isfinite(dem), dem, np.nanmedian(dem)),
+                                 grid.res, grid.res)
+            slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+            perm = None
+            if occ is not None:
+                perm = np.isfinite(occ) & (occ >= float(
+                    cfg["permanent_water"].get("occurrence_pct", 50)))
+            barrier = build_cost_barrier(mask, perm, slope,
+                                         slope_max_deg=float(
+                                             cfg["fwdet"].get("slope_max_deg", 10.0)))
+
         method = cfg["fwdet"].get("interp_method", "edt")
         if method == "edt":
-            fw = compute_wse_edt(mask, dem,
+            fw = compute_wse_edt(mask, dem, barrier=barrier,
                                  smooth_sigma=float(cfg["fwdet"].get("smooth_sigma", 2.0)))
         else:
-            fw = compute_wse(mask, dem, interp_method=method)
+            fw = compute_wse(mask, dem, interp_method=method, barrier=barrier)
         if "reason" in fw.stats:
             print(f"  s03: SKIPPED ({fw.stats['reason']})")
         else:
@@ -260,7 +319,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         qa = {
             "scene": name,
             "mask": mask_stats,
+            "watermask": watermask_stats,
             "filter": filt,
+            "coastal_filter": cf,
             "fwdet": fw.stats,
             "channel": chan,
             "gates": {
@@ -276,7 +337,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             },
         }
         write_json(run_dir / "qa" / f"{name}_checks.json", qa)
-        stage_stats[name] = {"mask": mask_stats, "fwdet": fw.stats, "channel": chan,
+        stage_stats[name] = {"mask": mask_stats,
+            "watermask": watermask_stats, "fwdet": fw.stats, "channel": chan,
                              "validation": {k: v for k, v in val.items() if k != "rows"}}
         summary.append({
             "scene": name, "utc": scene_cfg["utc"], "role": scene_cfg["role"],

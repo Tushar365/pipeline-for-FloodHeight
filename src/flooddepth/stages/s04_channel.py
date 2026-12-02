@@ -68,15 +68,25 @@ def load_river_mask(geojson_path: Path, grid) -> np.ndarray:
 
 
 def along_channel_km(river: np.ndarray, grid) -> np.ndarray:
-    """Approximate along-channel distance by latitude from the south end.
+    """Along-channel coordinate, taken as latitude.
 
-    The reach runs essentially north-south (Fargo 46.86N -> Oslo 48.19N), so latitude is
-    a monotonic proxy for along-channel distance. Using a geodesic would be better; the
-    error over 151 km of near-meridional channel is small relative to gauge spacing.
+    The reach is near-meridional (Fargo 46.86 N -> Oslo 48.19 N) over 151 km, so latitude
+    is monotonic along the channel and is an adequate coordinate.
+
+    An attempted upgrade to cumulative geodesic distance failed and was reverted: the NHD
+    mainstem is a set of overlapping segments, not a single ordered line, so sorting its
+    pixels by latitude produced a 2,557 km path over a 151 km reach. That degraded
+    leave-one-gauge-out MAE from 1.76 m to 6.84 m. Do not reintroduce it without first
+    building a proper topological ordering of the flowline segments.
     """
-    rows = np.arange(grid.height)
-    lat_of_row = 90.0 - (rows + 0.5) * 0.0  # placeholder, filled by caller
-    return lat_of_row  # not used directly
+    import numpy as np
+
+    out = np.full(grid.shape(), np.nan, dtype="float32")
+    rows, cols = np.nonzero(river)
+    if rows.size == 0:
+        return out
+    out[rows, cols] = ((grid.top - (rows + 0.5) * grid.res)).astype("float32")
+    return out
 
 
 def build_channel_prior(river: np.ndarray, grid, gauge_points: list[dict],
@@ -129,7 +139,7 @@ def build_channel_prior(river: np.ndarray, grid, gauge_points: list[dict],
             "wse_min": float(prior.min()),
             "wse_max": float(prior.max()),
             "river_px": int(rows.size),
-            "interp": "linear in latitude (along-channel proxy)",
+            "interp": "linear in latitude (along-channel proxy, see along_channel_km note)",
         },
     )
 
