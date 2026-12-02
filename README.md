@@ -7,9 +7,12 @@ imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → dep
 fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
-Two input defects currently block physical interpretation: the 10 m DEM is not bare earth
-(+5 to +10 m too high at gauges), and the SAR flood mask does not separate flood from dry
-(IoU 0.05 vs GFM). The pipeline is correct; the inputs are not yet good enough.
+
+Current state: extents come from GFM (2 of 6 dates), the channel water surface is
+gauge-anchored and leave-one-gauge-out validated (**ME −0.05 m, MAE 1.76 m**), and runs are
+deterministic. The remaining blocker is **D1: the 10 m DEM is not bare earth** (+5 to
++10 m above the gauge datum at channel gauges), so depth magnitudes are still not
+interpretable even though the water surface is.
 
 ## Where this lives
 

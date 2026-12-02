@@ -16,6 +16,15 @@ lacks: a cost-raster barrier and a coastal filter.
 
 ## 1. Flood mask (`s01_mask`)
 
+> **On this reach the mask does NOT come from SAR thresholding.** VV and VH are
+> statistically identical over flood and dry land (VV −8.9 vs −9.1 dB), so no threshold
+> can separate them; see `docs/DATA_DEFECTS.md` D3 for the four tests that establish this.
+> The default is `[mask].method = "gfm"`, i.e. the Copernicus EMS GFM extent, recorded as
+> an external product in the manifest. The method below is kept for reaches where the
+> SAR retrieval does work.
+
+
+
 Input: VV and VH gamma-0 backscatter for one scene.
 
 ```
@@ -81,7 +90,44 @@ D[~M] = NaN
 D[Z == DEM_nodata] = NaN
 ```
 
-## 6. Channel depth — known limitation
+## 6. Channel-anchored water surface (`s04_channel`) — implemented
+
+**Problem.** FwDET estimates the water surface from the floodplain edge. Gauges sit in the
+river channel, which a floodplain mask does not cover: with GFM as the mask, all 5 in-reach
+gauge pixels fell outside it. Interpolating the surface near the river from the far flood
+edge is what produced the +2.3 to +6.9 m gauge residuals.
+
+**Method.**
+
+```
+river  = rasterise(NHD mainstem) on the canonical grid
+prior  = interp(gauge WSE, by latitude) over river pixels   # along-channel proxy
+```
+
+Latitude is used as the along-channel coordinate because the reach runs essentially
+north–south (Fargo 46.86 °N → Oslo 48.19 °N); the channel is near-meridional over 151 km,
+so the error is small relative to gauge spacing. Channel pixels then provide additional
+surface samples for the WSE field.
+
+**Validation is leave-one-gauge-out**, not in-sample. Each gauge is predicted from the
+others only, so the score is honest with n = 6.
+
+**Result** (full corridor, held out):
+
+| Scene | n folds | ME | MAE | RMSE |
+|---|---:|---:|---:|---:|
+| near_crest 2023-04-26 | 5 | **−0.05 m** | 1.76 m | 2.37 m |
+| falling_limb 2023-05-08 | 5 | **−0.58 m** | 1.57 m | 2.50 m |
+
+The bias is essentially zero, but MAE ~1.7 m is large. That is the real scatter of water
+surface between gauges spaced 20–40 km apart on a low-gradient river, and it is why the
+depth-dependent uncertainty band widens in-channel rather than being quoted as one number.
+
+**Remaining limitation.** This anchors the *surface*, not the bed. `D = WSE − DEM` still
+needs a bare-earth DEM (see D1); with a surface-model DEM the channel depth is biased low
+by the DEM's own height error.
+
+## 6b. Channel depth — known limitation
 
 Inside the river channel, `Z` is the *water surface as flown*, not the bed. `W − Z` therefore
 under-reports depth in the thalweg, and the bias grows with depth. Two options, both explicit:

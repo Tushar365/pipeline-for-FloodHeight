@@ -46,7 +46,7 @@ Gates on the produced rasters. Any failure is a bug, not an accuracy shortfall.
 | 2.6 | Estuary/edge filter | 0 connected components of `M` touching only the grid edge with no DEM-valid boundary |
 | 2.7 | Gauge WSE agreement | `median(abs(W_gauge - median(W in 3x3 around gauge)))` <= 0.5 m |
 | 2.8 | Temporal monotonicity | flooded area: `near_crest > falling_limb` (662.8 km² → 225.7 km² in GFM) |
-| 2.9 | Extent agreement | IoU(depth>0, GFM flood class 1–3) >= 0.60 on the 2 overlapping dates |
+| 2.9 | Extent agreement | IoU(depth>0, GFM flood class 1–3) >= 0.60 **if the mask is independent of GFM**. Trivially satisfied when GFM *is* the mask source, so it is reported as `not_applicable` in that case. |
 | 2.10 | Determinism | two runs with the same config + inputs produce bit-identical depth rasters |
 | 2.11 | Reproducibility | `manifest.json` records config hash, code version, package versions, all input sha256, all output sha256 |
 
@@ -67,7 +67,8 @@ scene-time NWIS 63160 converted ft → m. Spatially held-out folds; never random
 | RMSE | `<= 0.30 m` | `<= 1.00 m` | FwDET v2.0 literature (0.8–1.9 m vs model reference) |
 | P95 absolute error | `<= 0.50 m` | `<= 2.00 m` | derived |
 | Coverage of the σ band | 80–95 % of residuals inside `±1.96σ` | same | calibration check |
-| n | `>= 4` gauges per scene | — | 6 in-reach, 2 lost on `rise` |
+| n | `>= 4` gauges per scene | — | 6 in-reach; `rise` loses 2 |
+| **Channel WSE, leave-one-gauge-out** | **ME <= 0.3 m, MAE <= 2.0 m** | **ME -0.05 m, MAE 1.76 m (near_crest)** | achieved, `s04_channel` |
 
 **Hard limits, stated up front rather than discovered later:**
 

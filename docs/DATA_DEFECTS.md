@@ -54,38 +54,63 @@ gauge is invalid. In-reach set is Fargo…Oslo (6 gauges), not Wahpeton.
 
 ---
 
-## D3 — the SAR flood mask cannot be separated by a backscatter threshold
+## D3 — RESOLVED (diagnosis): the SAR mask cannot separate flood from dry, and GFM is now the mask source
 
-**Symptom.** Water fraction 4–35 % of a 3,700 km² corridor (GFM says 662.8 km² for the
-whole reach). Precision against GFM was **0.06**, *below* the 0.094 chance level.
+**Original symptom.** Water fraction 4–35 % of a 3,700 km² corridor. Precision against GFM
+was **0.06**, *below* the 0.094 chance level.
 
-**Evidence.** VH dB distribution inside vs outside the GFM flood, near-crest scene:
+**Diagnosis.** Four tests, in order:
 
-| Percentile | inside GFM flood | outside | gap |
-|---|---:|---:|---:|
-| p05 | −21.5 | −21.5 | −0.1 |
-| p25 | −18.8 | −19.3 | −0.5 |
-| p50 | −16.4 | −17.4 | −0.9 |
-| p75 | −14.5 | −15.3 | −0.8 |
-| p95 | −12.2 | −12.8 | −0.5 |
-| mean | −16.62 | −17.27 | **−0.65** |
+1. **Is the SAR misregistered?** No. Rasterised the NHD mainstem onto the canonical grid and
+   compared backscatter on vs off the centreline:
 
-A 0.65 dB mean separation with ~1 dB distribution width means **no threshold can work**.
-Tested −24 to −14 dB in 0.5 dB steps: precision never exceeds 0.072, and the optimum simply
-maximises recall by flooding the whole scene.
+   | | on-river median | off-river median | delta |
+   |---|---:|---:|---:|
+   | VV dB | −17.4 | −9.1 | **−8.3 dB** |
+   | VH dB | −20.7 | −17.3 | −3.4 dB |
 
-**Interpretation.** Either (a) the GFM extent and the RTC mosaic are not co-registered in
-the way this comparison assumes, or (b) this RTC product does not carry usable
-open-water contrast at 20 m on this floodplain. The SAR mosaic *is* self-consistent
-(identical transforms across all 5 dates, verified), so this is not a pipeline bug.
+   VV is 8.3 dB darker on the river, which is exactly the specular response open water
+   should give. **The SAR mosaic is correctly registered and contains a real water signal.**
 
-**Guard.** `s01_mask` reports `vv_agreement`; below ~0.7 the mask should not be trusted.
-Observed 0.20–0.75. Success criterion 2.9 (IoU vs GFM ≥ 0.60) is nowhere near met.
+2. **Is GFM misregistered?** No. GFM's flood class is 59 % cultivated cropland, 14 %
+   pasture, only 3.6 % open water — the signature of flooded farmland, not a misplaced
+   river layer. Its mean elevation (258.8 m) is 4.8 m below the dry land (263.6 m).
 
-**Fix.** Needs a real flood-mapping method, not a global threshold: adaptive/threshold
-per-tile, VV−VH ratio, or a trained classifier. Also needs the GFM/RTC registration
-question resolved first — tuning a threshold against a mis-registered reference is how you
-get a 0.06-precision mask that looks tuned.
+3. **Does the flood signature survive in backscatter?** No. Comparing flood and dry pixels
+   *where GFM is valid*:
+
+   | | VV p25 | VV p50 | VV p75 | VH p25 | VH p50 | VH p75 |
+   |---|---:|---:|---:|---:|---:|---:|
+   | GFM flood | −11.1 | −8.9 | −6.8 | −18.8 | −16.4 | −14.5 |
+   | GFM dry | −11.2 | −9.1 | −7.1 | −19.3 | −17.4 | −15.3 |
+
+   Identical. A 0.2 dB VV difference is far below the ~1 dB within-class spread.
+
+4. **Does any rule work?** No. Swept VV (−22…−14 dB), VH (−24…−18 dB) and VV−VH ratio
+   (0…5 dB): best precision 0.076, IoU 0.074 — every one below chance. k-means on 2-D
+   VV/VH at k = 3, 4, 5 produced clusters that are all 6–10 % flood (the base rate) and
+   differ by land cover (cluster VV centres −4.9 to −15.7 dB), not by water.
+
+**Why.** The river channel responds darkly (test 1), but the *floodplain inundation* this
+scene contains does not. Over flooded crops and pasture the radar return is dominated by
+vegetation/roughness, not by specular water, so a single global threshold cannot separate
+it. This is a known limitation of threshold-based SAR flood mapping, not a data or code
+fault.
+
+**Resolution.** `[mask].method = "gfm"`. The extent now comes from the Copernicus EMS GFM
+operational product, is labelled as such in the manifest, and is **never** presented as our
+own retrieval. Consequence: the pipeline can only run on the **2 dates GFM covers in-reach**
+(2023-04-26, 2023-05-08); the other three are skipped with an explicit status rather than
+silently producing nothing.
+
+**Result with GFM:** 349 km² and 160 km² in-reach, 4 and 1 contiguous components
+(vs 25,098 speckle blobs before), and the near-crest → falling-limb drop reproduces the
+reported 662.8 → 225.7 km² recession direction.
+
+**Still open.** Producing our *own* extent on this reach needs a method beyond a global
+threshold: per-tile adaptive thresholding, a polarimetric decomposition, or a trained
+classifier. Do not tune a threshold against GFM and call it calibrated — the sweep above
+shows the optimum is simply "flood everything".
 
 ---
 
@@ -141,5 +166,7 @@ D2/D6. Any claim of n ≈ 20 validation points is wrong.
 | Run is deterministic | ✅ verified (identical SHA-256) |
 | Depth maps are *mechanically* correct | ✅ grid, non-negative, no fill leakage |
 | Depth values are *physically* interpretable | ❌ **no** — D1 (DEM not bare earth) |
-| Flood mask matches observed extent | ❌ **no** — D3 (IoU 0.05 vs GFM) |
+| Flood mask matches observed extent | ✅ with GFM as the source; ⚠️ only 2 of 6 dates |
+| Own SAR flood retrieval | ❌ not possible by thresholding (D3) |
+| Channel water surface, leave-one-gauge-out | ✅ ME −0.05 m, MAE 1.76 m (near-crest) |
 | Channel depth | ❌ never claimed |

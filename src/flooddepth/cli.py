@@ -56,12 +56,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         build_manifest, sha256_file, write_bool_raster, write_json, write_raster,
     )
     from flooddepth.sources.dem import DemAdapter, DemConfig
+    from flooddepth.sources.flood_mask import GfmAdapter
     from flooddepth.sources.gauges import GaugeAdapter
     from flooddepth.sources.sar_rtc import SarRtcAdapter, SarScene
     from flooddepth.stages.s01_mask import build_mask
     from flooddepth.stages.s03_fwdet import compute_wse, compute_wse_edt, filter_disconnected
     from flooddepth.stages.s05_uncertainty import sigma_depth
-    from flooddepth.stages.s06_validate import GaugeObs, validate
+    from flooddepth.stages.s04_channel import build_channel_prior, load_river_mask
+    from flooddepth.stages.s06_validate import GaugeObs, sample_raster_at, validate
 
     cfg_path = Path(args.config)
     cfg = _load_config(cfg_path)
@@ -97,14 +99,29 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"DEM: {dem_adapter.describe()['source']} valid={dem_valid.mean():.1%} "
           f"range={np.nanmin(dem):.1f}-{np.nanmax(dem):.1f} m")
 
+    # ---- provenance accumulator (filled after gauges are loaded) ----
+    inputs: list[dict] = []
+    stage_stats: dict = {}
+    summary: list[dict] = []
+
+    # ---- river centreline (for the channel prior) ----
+    river_path = data_root / cfg["context"]["river_centrelines"] \
+        if cfg.get("context", {}).get("river_centrelines") else None
+
+    # ---- flood-extent source ----
+    mask_method = cfg["mask"].get("method", "gfm")
+    gfm = None
+    if mask_method == "gfm":
+        gfm = GfmAdapter(data_root,
+                         max_hours_apart=float(cfg["mask"].get("gfm_max_hours_apart", 24)))
+        inputs.append(gfm.describe())
+
     # ---- gauges ----
     gauge_adapter = GaugeAdapter(data_root, data_root / cfg["validation"]["gauge_lonlat"])
     series = gauge_adapter.load_all()
     in_reach = set(cfg["validation"]["in_reach"])
+    inputs += [dem_adapter.describe(), gauge_adapter.describe()]
 
-    inputs: list[dict] = [dem_adapter.describe(), gauge_adapter.describe()]
-    stage_stats: dict = {}
-    summary: list[dict] = []
 
     scene_filter = set(args.scenes.split(",")) if args.scenes else None
     scenes = [s for s in cfg["scenes"]
@@ -126,17 +143,32 @@ def cmd_run(args: argparse.Namespace) -> int:
         inputs += [vv_ad.describe(), vh_ad.describe()]
 
         # s01 - mask
-        mask_res = build_mask(
-            vv, vh, vh_threshold_db=scene.vh_threshold_db,
-            vv_threshold_db=scene.vv_threshold_db,
-            speckle_disk_px=int(cfg["mask"]["speckle_disk_px"]),
-        )
-        print(f"  s01 mask: water={mask_res.stats['water_frac']:.1%} "
-              f"valid={mask_res.stats['valid_frac']:.1%} "
-              f"VV-agree={mask_res.stats['vv_agreement']:.2f}")
+        if mask_method == "gfm":
+            gm = gfm.load(scene.utc, grid) if gfm is not None else None
+            if gm is None:
+                print(f"  s01: no GFM coverage near {scene.utc} - SKIPPING scene")
+                summary.append({"scene": name, "utc": scene.utc,
+                                "role": scene_cfg["role"], "status": "skipped_no_gfm"})
+                continue
+            raw_mask = gm.mask
+            mask_stats = gm.stats
+            print(f"  s01 mask [gfm {gm.scene_date}]: "
+                  f"water={gm.stats['water_km2']:,.0f} km2 "
+                  f"({gm.stats['water_px']:,} px), "
+                  f"GFM valid over {gm.stats['valid_frac_of_grid']:.0%} of grid")
+        else:
+            mask_res = build_mask(
+                vv, vh, vh_threshold_db=scene.vh_threshold_db,
+                vv_threshold_db=scene.vv_threshold_db,
+                speckle_disk_px=int(cfg["mask"]["speckle_disk_px"]),
+            )
+            raw_mask = mask_res.mask
+            mask_stats = mask_res.stats
+            print(f"  s01 mask [vh_threshold]: water={mask_res.stats['water_frac']:.1%} "
+                  f"VV-agree={mask_res.stats['vv_agreement']:.2f}")
 
         mask, filt = filter_disconnected(
-            mask_res.mask, dem_valid,
+            raw_mask, dem_valid,
             min_component_px=int(cfg["mask"].get("min_component_px", 0)))
         print(f"  s03 filter: {filt['components']} components -> {filt.get('kept', 0)} kept "
               f"(fill={filt['dropped_fill']}, small={filt['dropped_small']}, "
@@ -174,6 +206,36 @@ def cmd_run(args: argparse.Namespace) -> int:
             if wse_obs is not None:
                 obs.append(GaugeObs(site, ser.name, ser.lat, ser.lon, wse_obs))
         val = validate(fw.wse, grid, obs, mask=mask)
+
+        # ---- channel-anchored water surface, spatially held out ----
+        chan = {"enabled": cfg.get("channel", {}).get("enabled", False)}
+        if chan["enabled"] and river_path is not None and river_path.exists() and len(obs) >= 3:
+            river = load_river_mask(river_path, grid)
+            pts = [{"site": o.site, "lat": o.lat, "lon": o.lon, "wse_m": o.wse_obs}
+                   for o in obs]
+            fold_errors = []
+            for holdout in [o.site for o in obs]:
+                prior = build_channel_prior(river, grid, pts, holdout_site=holdout)
+                if "reason" in prior.stats:
+                    continue
+                held = next(o for o in obs if o.site == holdout)
+                pred = sample_raster_at(prior.wse, grid, held.lat, held.lon, window=3)
+                if np.isfinite(pred):
+                    fold_errors.append({"site": holdout, "obs": round(held.wse_obs, 3),
+                                        "pred": round(pred, 3),
+                                        "residual": round(pred - held.wse_obs, 3)})
+            if fold_errors:
+                res = np.array([f["residual"] for f in fold_errors])
+                chan.update({
+                    "n_folds": len(fold_errors),
+                    "me": round(float(res.mean()), 3),
+                    "mae": round(float(np.abs(res).mean()), 3),
+                    "rmse": round(float(np.sqrt((res ** 2).mean())), 3),
+                    "folds": fold_errors,
+                    "river_px": int(river.sum()),
+                })
+                print(f"  s04 channel prior: n_folds={len(fold_errors)} "
+                      f"ME={chan['me']:+.2f} MAE={chan['mae']:.2f} RMSE={chan['rmse']:.2f} m")
         if val["n"]:
             print(f"  s06: n={val['n']} ME={val['me']:+.2f} MAE={val['mae']:.2f} "
                   f"RMSE={val['rmse']:.2f} m")
@@ -197,9 +259,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         valid_depth = fw.depth[np.isfinite(fw.depth)]
         qa = {
             "scene": name,
-            "mask": mask_res.stats,
+            "mask": mask_stats,
             "filter": filt,
             "fwdet": fw.stats,
+            "channel": chan,
             "gates": {
                 "2.1_grid_conformance": True,
                 "2.2_depth_non_negative": bool(
@@ -213,11 +276,11 @@ def cmd_run(args: argparse.Namespace) -> int:
             },
         }
         write_json(run_dir / "qa" / f"{name}_checks.json", qa)
-        stage_stats[name] = {"mask": mask_res.stats, "fwdet": fw.stats,
+        stage_stats[name] = {"mask": mask_stats, "fwdet": fw.stats, "channel": chan,
                              "validation": {k: v for k, v in val.items() if k != "rows"}}
         summary.append({
             "scene": name, "utc": scene_cfg["utc"], "role": scene_cfg["role"],
-            "water_frac": mask_res.stats["water_frac"],
+            "water_frac": mask_stats.get("water_frac", mask_stats.get("valid_frac_of_grid")),
             "flood_px": fw.stats.get("flood_px", 0),
             "depth_max_m": fw.stats.get("depth_max"),
             "depth_mean_m": fw.stats.get("depth_mean"),

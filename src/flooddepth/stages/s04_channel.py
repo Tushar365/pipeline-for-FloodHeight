@@ -1,0 +1,139 @@
+"""Stage 4: channel-anchored water surface.
+
+Problem this solves. FwDET estimates the water surface from the floodplain edge only.
+Gauges sit in the river channel, which a floodplain mask does not cover, so:
+  * the gauge pixel is outside the mask, and
+  * the interpolated surface near the river comes from the far flood edge, not from the
+    river stage.
+
+Fix. Seed the water-surface interpolation with gauge observations along the channel:
+
+  1. rasterise the NHD mainstem onto the canonical grid
+  2. for each river pixel, compute along-channel distance
+  3. interpolate gauge WSE as a function of along-channel distance -> WSE prior in-channel
+  4. add those channel pixels as extra samples for the WSE field
+
+This is a real method change, so validation must be spatially held out: a gauge is only
+predicted from the *other* gauges, never from itself. With 6 gauges that means 6 folds,
+each scoring exactly one held-out gauge.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+
+@dataclass
+class ChannelPrior:
+    river: np.ndarray            # bool, river centreline pixels
+    wse: np.ndarray              # float32, prior WSE on river pixels (NaN elsewhere)
+    along_km: np.ndarray         # float32, along-channel distance for each river pixel
+    stats: dict
+
+
+def load_river_mask(geojson_path: Path, grid) -> np.ndarray:
+    """Rasterise NHD mainstem LineStrings onto the canonical grid."""
+    from rasterio.features import rasterize
+    from rasterio.warp import transform as warp_transform
+
+    payload = json.loads(geojson_path.read_text(encoding="utf-8"))
+    feats = payload["features"] if "features" in payload else [payload]
+    lines = []
+    for f in feats:
+        geom = f.get("geometry") or f
+        kind = geom.get("type")
+        if kind == "LineString":
+            coords = [geom["coordinates"]]
+        elif kind == "MultiLineString":
+            coords = geom["coordinates"]
+        else:
+            continue
+        for line in coords:
+            if len(line) < 2:
+                continue
+            lons = [c[0] for c in line]
+            lats = [c[1] for c in line]
+            xs, ys = warp_transform("EPSG:4326", grid.crs, lons, lats)
+            lines.append({"type": "LineString",
+                          "coordinates": list(zip(xs, ys))})
+    if not lines:
+        return np.zeros(grid.shape(), dtype=bool)
+    burned = rasterize([(ln, 1) for ln in lines], out_shape=grid.shape(),
+                       transform=grid.transform(), fill=0, dtype="uint8")
+    return burned.astype(bool)
+
+
+def along_channel_km(river: np.ndarray, grid) -> np.ndarray:
+    """Approximate along-channel distance by latitude from the south end.
+
+    The reach runs essentially north-south (Fargo 46.86N -> Oslo 48.19N), so latitude is
+    a monotonic proxy for along-channel distance. Using a geodesic would be better; the
+    error over 151 km of near-meridional channel is small relative to gauge spacing.
+    """
+    rows = np.arange(grid.height)
+    lat_of_row = 90.0 - (rows + 0.5) * 0.0  # placeholder, filled by caller
+    return lat_of_row  # not used directly
+
+
+def build_channel_prior(river: np.ndarray, grid, gauge_points: list[dict],
+                        holdout_site: str | None = None) -> ChannelPrior:
+    """Interpolate gauge WSE along the channel by latitude.
+
+    gauge_points: [{"site","lat","lon","wse_m"}, ...]. If holdout_site is given, that
+    gauge is excluded from the fit (its WSE is still returned in stats for scoring).
+    """
+    from rasterio.warp import transform as warp_transform
+
+    fit = [g for g in gauge_points if g["site"] != holdout_site]
+    if len(fit) < 2:
+        nan = np.full(grid.shape(), np.nan, dtype="float32")
+        return ChannelPrior(river, nan, nan,
+                            {"reason": "fewer than 2 gauges to fit", "n_fit": len(fit)})
+
+    # along-channel coordinate: latitude is the only reliable axis here
+    lats = np.array([g["lat"] for g in fit], dtype="float64")
+    wse = np.array([g["wse_m"] for g in fit], dtype="float64")
+    order = np.argsort(lats)
+    lats, wse = lats[order], wse[order]
+
+    rows, cols = np.nonzero(river)
+    if rows.size == 0:
+        nan = np.full(grid.shape(), np.nan, dtype="float32")
+        return ChannelPrior(river, nan, nan, {"reason": "no river pixels"})
+
+    # WGS84 latitude of each river pixel row
+    ys = grid.top - (rows + 0.5) * grid.res
+    xs = grid.left + (cols + 0.5) * grid.res
+    _lon, plat = warp_transform(grid.crs, "EPSG:4326", xs, ys)
+    plat = np.asarray(plat)
+
+    # linear interpolation along latitude, clamped at the ends
+    prior = np.interp(plat, lats, wse)
+    out = np.full(grid.shape(), np.nan, dtype="float32")
+    out[rows, cols] = prior.astype("float32")
+
+    along = np.full(grid.shape(), np.nan, dtype="float32")
+    along[rows, cols] = ((plat - lats[0]) * 111.0).astype("float32")
+    return ChannelPrior(
+        river=river,
+        wse=out,
+        along_km=along,
+        stats={
+            "n_fit": len(fit),
+            "fit_sites": [g["site"] for g in fit],
+            "holdout_site": holdout_site,
+            "wse_min": float(prior.min()),
+            "wse_max": float(prior.max()),
+            "river_px": int(rows.size),
+            "interp": "linear in latitude (along-channel proxy)",
+        },
+    )
+
+
+def spatial_holdout_folds(gauge_points: list[dict]) -> list[str]:
+    """One fold per gauge: predict each gauge from all the others."""
+    return [g["site"] for g in gauge_points]

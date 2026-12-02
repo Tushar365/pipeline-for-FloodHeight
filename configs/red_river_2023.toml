@@ -67,7 +67,12 @@ vh_threshold_db = -17.0
 vv_threshold_db = -12.0
 
 [mask]
-method           = "vh_threshold"   # vh_threshold | gfm
+# "gfm"          : Copernicus EMS GFM extent (external product, operational).
+#                  REQUIRED here: SAR thresholding does not work on this reach, see
+#                  docs/DATA_DEFECTS.md D3. Valid on only 2 of the 6 dates.
+# "vh_threshold" : our own RTC retrieval. Kept for other reaches where it works.
+method           = "gfm"
+gfm_max_hours_apart = 24
 speckle_disk_px  = 1
 # Drop connected components smaller than this. SAR speckle produces many single-pixel
 # blobs whose boundaries are noise, not shoreline.
@@ -102,7 +107,12 @@ cost_raster      = true
 coastal_filter   = true
 
 [channel]
-enabled = false                    # see docs/METHOD.md section 6
+# Anchors the water surface in the channel with gauge stage, interpolated along the NHD
+# mainstem. Validated by leave-one-gauge-out. See docs/METHOD.md section 6.
+enabled = true
+
+[context]
+river_centrelines = "context/nhd_redriver_mainstem.geojson"
 
 [uncertainty]
 shallow_m       = 0.15
