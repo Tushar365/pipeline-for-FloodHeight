@@ -75,6 +75,7 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 | [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Run times, memory budget, small-AOI testing |
 | [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) | **Input defects and what may/may not be claimed** |
 | [`docs/GAP_AUDIT.md`](docs/GAP_AUDIT.md) | **What is missing, what was fixed, what is deliberately not done** |
+| [`docs/HOW_TO_GET_WATER_HEIGHT.md`](docs/HOW_TO_GET_WATER_HEIGHT.md) | **Research: how to obtain flood water height from satellite, and what data exists here** |
 
 ## Design rules
 
