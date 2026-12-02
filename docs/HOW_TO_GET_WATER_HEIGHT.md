@@ -200,6 +200,95 @@ Concretely, the next step for this task is:
 
 ---
 
+## Part 4b — What "ground truth" means here, and why nothing quite qualifies
+
+This is the part most easily glossed over. Every validation number in this project is a
+comparison between two *estimates*, not between an estimate and truth.
+
+### The gauges are not truth
+
+USGS parameter **63160** is "stream water level elevation above NAVD 1988" — it is a
+**point measurement inside the channel**, at a specific instrument. Three things follow:
+
+1. **It is a point, not an area.** FwDET produces a *floodplain* surface. Comparing them
+   compares two different physical quantities.
+2. **It is in the channel.** Measured distances from each gauge to the NHD mainstem on our
+   grid:
+
+   | Gauge | Distance to river centreline |
+   |---|---:|
+   | Fargo | 0 m |
+   | Halstad | 0 m |
+   | Grand Forks | 0 m |
+   | Oslo | 60 m |
+   | Georgetown | 72 m |
+   | Thompson | **447 m** |
+
+   At Thompson the gauge is 447 m from the channel as mapped by NHD — so even the *location*
+   of "the river" disagrees between two national datasets by ~400 m.
+3. **Its datum is a local artefact, not a physical reference.** 63160 is derived as
+   `00065 (local gage datum) + datum_offset`. The audit shows those offsets are exact
+   constants (stdev ~1e-14 ft at some sites), i.e. **the datum is a bookkeeping offset, not
+   an independently surveyed elevation.** A 1 ft error in the datum shifts every "truth"
+   value by 0.305 m, silently.
+
+### The measured disagreement
+
+FwDET (satellite-derived) vs gauges, 2023-04-26, at the 3 gauges that fall inside the flood
+mask:
+
+| Gauge | gauge WSE | FwDET WSE | difference |
+|---|---:|---:|---:|
+| Grand Forks | 250.13 | 244.45 | **−5.68 m** |
+| Drayton | 242.41 | 255.78 | **+13.36 m** |
+| Pembina | 239.20 | 253.94 | **+14.73 m** |
+
+Bias +7.5 m, MAE 11.3 m, n = 3. This is **not** a usable validation — and the reason is
+instructive: at Drayton and Pembina the FwDET surface is the *floodplain* water surface at
+~254–256 m while the gauge reads the *channel* stage at ~239–242 m. A 14 m difference on a
+flat river is not an error, it is two different surfaces being subtracted.
+
+**This is exactly why the gauge-anchored channel stage (`s04`) was necessary**, and why its
+own validation is leave-one-gauge-out (ME −0.05 m, MAE 1.76 m) rather than
+satellite-vs-gauge.
+
+### The hierarchy of what counts as evidence
+
+| Level | Source | Independent of our pipeline? | Status here |
+|---|---|---|---|
+| **1. Surveyed field measurement** | RTK-GNSS water edge, ADCP discharge, surveyed HWM | yes | **none available** (zero HWMs exist) |
+| **2. In-situ instrument, datum-surveyed** | USGS gauge with independently levelled datum | mostly | available, but datum is a bookkeeping offset |
+| **3. Independent satellite height** | ICESat-2 ATL13, SWOT RiverSP | yes — different sensor, different physics | **exists, unused** (see Part 3) |
+| **4. Hydrodynamic model** | HEC-RAS / LISFLOOD-FP output | no — model, not observation | not available |
+| **5. Another version of our own product** | FwDET vs FwDET | no | useless as validation |
+
+The honest position: this project currently sits at **level 2 at best**, and only for the
+6 points where gauges exist. Everything in between is interpolation.
+
+### Integrating ICESat-2 would move it to level 3
+
+This is the concrete value of the altimetry data identified in Part 3. Two ATL13 granules
+bracket the crest:
+
+- **2023-04-14T00:01:13** — four days after the rise, before crest
+- **2023-05-06T12:36:51** — ten days after crest, on the recession
+
+These measure water surface height by photon timing — a **different sensor with different
+physics** from both the SAR mask and the gauge stage. Agreement between ICESat-2 and the
+gauge-anchored surface would be genuine cross-validation. Disagreement would be
+informative, not something to explain away.
+
+### What would actually be "truth"
+
+In descending order of value, and none of it is currently in hand:
+
+1. **Surveyed high-water marks** (RTK-GNSS mud lines, debris lines) on the floodplain —
+   the classic validation dataset. **Zero exist on this reach.**
+2. **A hydrodynamic model calibrated to this event** — not truth, but an independent
+   estimate with different error structure.
+3. **ICESat-2 / SWOT** — independent measurement, sparse.
+4. **Crowdsourced / news-report flood depths** — low precision, but genuinely independent.
+
 ## Part 5 — Honest limitations of each family, in one table
 
 | Family | Gives absolute WSE? | Spatial coverage | Needs | Main failure mode |
