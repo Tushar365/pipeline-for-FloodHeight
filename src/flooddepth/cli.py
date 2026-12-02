@@ -287,7 +287,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                    for o in obs]
             fold_errors = []
             for holdout in [o.site for o in obs]:
-                prior = build_channel_prior(river, grid, pts, holdout_site=holdout)
+                prior = build_channel_prior(river, grid, pts, holdout_site=holdout,
+                                            cfg=cfg.get("channel", {}))
                 if "reason" in prior.stats:
                     continue
                 held = next(o for o in obs if o.site == holdout)

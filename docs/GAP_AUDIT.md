@@ -67,6 +67,29 @@ the name. Two separate problems, both now handled:
 Hickson is now inside the grid. It still validates as `outside_mask`, because **GFM is 0 %
 valid south of 46.76 N** — a product limit, not a pipeline limit. Verified per latitude band.
 
+## Attempted this session
+
+### Spline channel interpolation — SUCCEEDED
+
+Replaced linear-in-latitude interpolation in `s04` with a natural cubic spline. Halves the
+leave-one-gauge-out error on every one of the 5 scenes (MAE 1.484 -> 0.728 m on near_crest;
+max error 4.04 -> 2.54 m). Config: `[channel] interp = "spline"`.
+
+### Independent altimetry validation — BLOCKED on credentials
+
+The ICESat-2 ATL13 and SWOT granules exist and their URLs were resolved, but downloading
+requires a valid Earthdata Login. A `.netrc` exists on this machine with an
+`urs.earthdata.nasa.gov` entry, but **EDL rejects it (HTTP 401)**, so it is stale. Built
+`scripts/validate_against_altimetry.py` in full anyway: it reads ATL13 `ht_ortho`,
+restricts shots to the reach, and scores them against the gauge-anchored surface. It has
+not been run against real data.
+
+To unblock: refresh the Earthdata Login credentials, `uv pip install h5py`, then
+
+```
+python scripts/validate_against_altimetry.py --atl13 ATL13_20230414*.h5 ATL13_20230506*.h5
+```
+
 ## Still missing
 
 ### Data

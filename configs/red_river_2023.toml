@@ -123,6 +123,9 @@ coastal_filter   = true
 # Anchors the water surface in the channel with gauge stage, interpolated along the NHD
 # mainstem. Validated by leave-one-gauge-out. See docs/METHOD.md section 6.
 enabled = true
+# "spline" | "linear". Measured leave-one-gauge-out over 5 scenes: spline roughly
+# halves MAE (e.g. near_crest 1.484 -> 0.728 m) and cuts max error 4.04 -> 2.54 m.
+interp  = "spline"
 
 [context]
 river_centrelines = "context/nhd_redriver_mainstem.geojson"

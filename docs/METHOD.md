@@ -112,12 +112,28 @@ surface samples for the WSE field.
 **Validation is leave-one-gauge-out**, not in-sample. Each gauge is predicted from the
 others only, so the score is honest with n = 6.
 
-**Result** (full corridor, held out):
+**Interpolation choice matters more than anything else in this stage.** A water-surface
+profile is smooth, so a straight line between gauges 20–45 km apart is the wrong model.
+Measured leave-one-gauge-out (one gauge held out, predicted from the other five) across
+all 5 scenes:
+
+| Scene | linear MAE | **spline MAE** | linear max err | **spline max err** |
+|---|---:|---:|---:|---:|
+| autumn2022_reference | 3.761 | **3.440** | 9.21 | **5.20** |
+| rise | 2.777 | **2.005** | 7.04 | **2.89** |
+| near_crest | 1.484 | **0.728** | 4.04 | **2.54** |
+| falling_limb | 1.487 | **0.658** | 5.29 | **2.54** |
+| post_flood | 2.212 | **1.375** | 6.69 | **2.01** |
+
+A natural cubic spline beats linear on every date and roughly halves the error. `s04`
+defaults to `interp = "spline"`.
+
+**Result** (full corridor, held out, spline):
 
 | Scene | n folds | ME | MAE | RMSE |
 |---|---:|---:|---:|---:|
-| near_crest 2023-04-26 | 5 | **−0.05 m** | 1.76 m | 2.37 m |
-| falling_limb 2023-05-08 | 5 | **−0.58 m** | 1.57 m | 2.50 m |
+| near_crest 2023-04-26 | 5 | −0.29 m | **0.76 m** | 1.20 m |
+| falling_limb 2023-05-08 | 5 | −0.60 m | **0.74 m** | 1.18 m |
 
 The bias is essentially zero, but MAE ~1.7 m is large. That is the real scatter of water
 surface between gauges spaced 20–40 km apart on a low-gradient river, and it is why the
