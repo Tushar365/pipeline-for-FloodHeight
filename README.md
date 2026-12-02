@@ -3,9 +3,13 @@
 Water-surface elevation (WSE) and flood depth, in NAVD88 metres, from Sentinel-1 RTC
 imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → depth = WSE − DEM.
 
-**Status:** `v0.2` — runs end to end on a small AOI. Mask -> FwDET -> uncertainty ->
-gauge validation, with a manifest and per-scene QA gates. Verified deterministic.
-Full-corridor runs need tiling or a scanning FwDET implementation (see `docs/TEST_RUN.md`).
+**Status:** `v0.3` — runs end to end on the **full 19.6 Mpx corridor in ~150 s** with a
+fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
+
+**Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
+Two input defects currently block physical interpretation: the 10 m DEM is not bare earth
+(+5 to +10 m too high at gauges), and the SAR flood mask does not separate flood from dry
+(IoU 0.05 vs GFM). The pipeline is correct; the inputs are not yet good enough.
 
 ## Where this lives
 
@@ -34,7 +38,10 @@ python scripts\check_inputs.py --grid
 # 2. Show the run plan without computing anything
 python -m flooddepth.cli plan --config configs\red_river_2023.toml
 
-# 3. End-to-end run on a small AOI (16 GB RAM friendly)
+# 3. End-to-end run. Full corridor is ~150 s / <2 GB.
+python -m flooddepth.cli run --config configs\red_river_2023.toml
+
+#    ...or restrict to one scene / a small AOI while developing
 python -m flooddepth.cli run --config configs\red_river_2023.toml `
   --scenes near_crest --bbox -96.83 46.83 -96.74 46.89
 ```
@@ -42,9 +49,9 @@ python -m flooddepth.cli run --config configs\red_river_2023.toml `
 Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `depth/`,
 `validation/`, `qa/`.
 
-> **16 GB / no GPU:** use `--bbox` on every development run. Nothing needs a GPU; the
-> constraint is AOI size because `griddata` is the memory hotspot. Measured figures and
-> the full-corridor options are in `docs/TEST_RUN.md`.
+> **16 GB / no GPU:** the full corridor now runs in ~150 s and under 2 GB, because FwDET
+> uses a Euclidean distance transform instead of `griddata`. No GPU is used or needed.
+> See `docs/TEST_RUN.md`.
 
 ## Documentation
 
@@ -55,7 +62,8 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 | [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measurable pass/fail gates |
 | [`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md) | Every input file, contract, and current status |
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Cold-start reproduction, step by step |
-| [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Small-AOI test runs and the memory budget |
+| [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Run times, memory budget, small-AOI testing |
+| [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) | **Input defects and what may/may not be claimed** |
 
 ## Design rules
 

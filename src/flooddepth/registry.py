@@ -408,3 +408,97 @@ def sar_gauge_pixels(files, gauge_lonlat: dict,
         for _f, ds in opened:
             ds.close()
     return out
+
+
+# --------------------------------------------------------------------------------------
+# DEM plausibility contract
+# --------------------------------------------------------------------------------------
+
+# Gauge datum (bed reference) in metres NAVD88, from usgs_gauges/gauge_datum_audit.json.
+# A bare-earth DEM must sit BELOW the gauge datum at a channel gauge: the datum is the
+# zero of the stage reading and the bed is below it. A DEM at or above the datum means
+# the product is a surface model (DSM/water surface), not bare earth.
+GAUGE_DATUM_M = {
+    "05051500": 287.6977,   # Wahpeton
+    "0505152130": 270.9306,  # Enloe
+    "05051522": 267.5443,   # Hickson
+    "05054000": 262.9510,   # Fargo
+    "05062130": 253.6698,   # Georgetown
+    "05064500": 252.6000,   # Halstad (approx; not in audit)
+}
+
+GAUGE_LATLON = {
+    "05051500": (46.266111, -96.598333),
+    "0505152130": (46.619444, -96.844444),
+    "05051522": (46.659522, -96.796408),
+    "05054000": (46.861111, -96.783333),
+    "05062130": (47.092756, -96.818),
+    "05064500": (47.351944, -96.843333),
+    "05070000": (47.758889, -96.943611),
+    "05082500": (47.926944, -97.028889),
+    "05083500": (48.193889, -97.140278),
+}
+
+
+def dem_below_datum_check(dem, grid, max_above_m: float = 0.0) -> dict:
+    """Assert the DEM is a bare-earth product, not a surface model.
+
+    For every gauge whose datum is known and that falls inside the grid, compare the
+    DEM value to the gauge datum. A bare-earth DEM must be below it.
+
+    This is the check that would have caught the 3DEP-seamless product used in v0.1:
+    at Fargo it sits 4.8 m above the gauge datum, and 12.7 m above at Georgetown.
+    """
+    import numpy as np
+    from rasterio.warp import transform as warp_transform
+
+    rows = []
+    ok = True
+    for site, datum in GAUGE_DATUM_M.items():
+        lat, lon = GAUGE_LATLON[site]
+        xs, ys = warp_transform("EPSG:4326", grid.crs, [lon], [lat])
+        col = int((xs[0] - grid.left) / grid.res)
+        row = int((grid.top - ys[0]) / grid.res)
+        if not (0 <= row < grid.height and 0 <= col < grid.width):
+            continue
+        patch = dem[max(0, row - 2):row + 3, max(0, col - 2):col + 3]
+        val = float(np.nanmedian(patch)) if np.isfinite(patch).any() else float("nan")
+        if not np.isfinite(val):
+            continue
+        delta = val - datum
+        below = delta < max_above_m
+        ok &= below
+        rows.append({"site": site, "datum_m": datum, "dem_m": round(val, 2),
+                     "dem_minus_datum_m": round(delta, 2), "bare_earth": below})
+    return {"ok": ok, "stations": rows}
+
+
+def dem_downstream_check(dem, grid, lon: float = -96.79,
+                         min_drop_m: float = 30.0) -> dict:
+    """The DEM along the valley must fall downstream (south -> north).
+
+    The Red River drops ~45 m from Fargo (271 m) to Oslo (247 m). A product that only
+    falls ~19 m and rises in places is not resolving the channel.
+    """
+    import numpy as np
+    from rasterio.warp import transform as warp_transform
+
+    lats = np.arange(46.80, 48.18, 0.05)
+    vals = []
+    for lat in lats:
+        xs, ys = warp_transform("EPSG:4326", grid.crs, [lon], [lat])
+        col = int((xs[0] - grid.left) / grid.res)
+        row = int((grid.top - ys[0]) / grid.res)
+        if not (0 <= row < grid.height and 0 <= col < grid.width):
+            continue
+        patch = dem[max(0, row - 2):row + 3, max(0, col - 2):col + 3]
+        if np.isfinite(patch).any():
+            vals.append(float(np.nanmedian(patch)))
+    if len(vals) < 5:
+        return {"ok": False, "reason": "too few samples along the valley"}
+    vals = np.asarray(vals)
+    drop = float(vals[0] - vals[-1])
+    rises = int((np.diff(vals) > 0.5).sum())
+    return {"ok": bool(drop >= min_drop_m and rises <= len(vals) // 4),
+            "drop_m": round(drop, 2), "min_required_m": min_drop_m,
+            "non_monotonic_steps": rises, "n_samples": int(len(vals))}

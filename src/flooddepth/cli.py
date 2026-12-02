@@ -59,7 +59,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     from flooddepth.sources.gauges import GaugeAdapter
     from flooddepth.sources.sar_rtc import SarRtcAdapter, SarScene
     from flooddepth.stages.s01_mask import build_mask
-    from flooddepth.stages.s03_fwdet import compute_wse, filter_disconnected
+    from flooddepth.stages.s03_fwdet import compute_wse, compute_wse_edt, filter_disconnected
     from flooddepth.stages.s05_uncertainty import sigma_depth
     from flooddepth.stages.s06_validate import GaugeObs, validate
 
@@ -143,12 +143,17 @@ def cmd_run(args: argparse.Namespace) -> int:
               f"largest={filt.get('largest_kept_px', 0)} px)")
 
         # s03 - FwDET
-        fw = compute_wse(mask, dem,
-                         interp_method=cfg["fwdet"]["interp_method"])
+        method = cfg["fwdet"].get("interp_method", "edt")
+        if method == "edt":
+            fw = compute_wse_edt(mask, dem,
+                                 smooth_sigma=float(cfg["fwdet"].get("smooth_sigma", 2.0)))
+        else:
+            fw = compute_wse(mask, dem, interp_method=method)
         if "reason" in fw.stats:
             print(f"  s03: SKIPPED ({fw.stats['reason']})")
         else:
-            print(f"  s03 WSE: {fw.stats['wse_min']:.1f}-{fw.stats['wse_max']:.1f} m, "
+            print(f"  s03 [{fw.stats.get('method','linear')}] WSE: "
+                  f"{fw.stats['wse_min']:.1f}-{fw.stats['wse_max']:.1f} m, "
                   f"depth max={fw.stats['depth_max']:.2f} m, "
                   f"flood px={fw.stats['flood_px']:,}")
 

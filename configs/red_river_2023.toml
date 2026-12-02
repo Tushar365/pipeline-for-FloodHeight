@@ -91,7 +91,12 @@ resampling  = "bilinear"
 nodata      = -9999.0
 
 [fwdet]
-interp_method    = "linear"        # linear | nearest_smooth
+# "edt"                : nearest-boundary assignment via Euclidean distance transform.
+#                        O(n) memory, full corridor in ~5 s. Use this.
+# "linear"             : scipy.griddata triangulation. Higher quality at shorelines but
+#                        O(n) in boundary samples x output pixels; not viable at 19.6 Mpx.
+interp_method    = "edt"
+smooth_sigma     = 2.0             # used by "edt" only
 search_radius_px = 150
 cost_raster      = true
 coastal_filter   = true

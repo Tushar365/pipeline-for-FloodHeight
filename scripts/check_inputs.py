@@ -18,7 +18,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from flooddepth.registry import (  # noqa: E402
-    DEFAULT_AOI, DEFAULT_DATA_ROOT, ProbeResult, gauge_coverage, probe_nonraster,
+    DEFAULT_AOI, DEFAULT_DATA_ROOT, ProbeResult, dem_below_datum_check,
+    dem_downstream_check, gauge_coverage, probe_nonraster,
     probe_raster, red_river_2023_inputs, sar_gauge_pixels, sha256_file,
     union_coverage,
 )
@@ -147,6 +148,54 @@ def check_grid(data_root: Path) -> dict:
     }
 
 
+def check_dem_plausibility(data_root: Path) -> list[dict]:
+    """Tier 1.12/1.13: the DEM must be bare earth and must fall downstream."""
+    try:
+        import numpy as np
+
+        from flooddepth.grid import build_grid
+        from flooddepth.sources.dem import DemAdapter, DemConfig
+    except ImportError as exc:
+        return [{"name": "dem_plausibility", "verdict": SKIP,
+                 "detail": f"rasterio/numpy unavailable: {exc}"}]
+
+    all_tiles = sorted((data_root / "sentinel1/rtc20m").glob("*.tif"))
+    if not all_tiles:
+        return [{"name": "dem_plausibility", "verdict": SKIP,
+                 "detail": "no SAR tiles to build the grid from"}]
+
+    grid = build_grid(all_tiles)
+    dem_path = data_root / "dem/dem10m/dem10m_redriver_fargo_oslo.tif"
+    if not dem_path.exists():
+        return [{"name": "dem_plausibility", "verdict": FAIL,
+                 "detail": f"{dem_path} not found"}]
+
+    dem = DemAdapter(DemConfig(primary=dem_path, tiles=[], nodata=-9999.0)).load(grid)
+
+    below = dem_below_datum_check(dem, grid)
+    downstream = dem_downstream_check(dem, grid)
+
+    out = []
+    out.append({
+        "name": "dem_is_bare_earth",
+        "verdict": PASS if below["ok"] else FAIL,
+        "detail": "; ".join(
+            f"{r['site']}: DEM {r['dem_m']:.1f} vs datum {r['datum_m']:.1f} "
+            f"({r['dem_minus_datum_m']:+.1f} m)"
+            for r in below["stations"]) or "no gauge inside grid",
+        "info": below,
+    })
+    out.append({
+        "name": "dem_falls_downstream",
+        "verdict": PASS if downstream["ok"] else WARN,
+        "detail": (f"drop {downstream.get('drop_m')} m "
+                   f"(need >= {downstream.get('min_required_m')} m), "
+                   f"{downstream.get('non_monotonic_steps')} rising steps"),
+        "info": downstream,
+    })
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Check pipeline input contracts")
     ap.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
@@ -164,6 +213,7 @@ def main() -> int:
             for s in red_river_2023_inputs()]
     if args.grid:
         rows.append(check_grid(args.data_root))
+        rows.extend(check_dem_plausibility(args.data_root))
 
     width = max(len(r["name"]) for r in rows)
     for r in rows:

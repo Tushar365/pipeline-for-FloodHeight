@@ -1,69 +1,58 @@
-# Test run: small AOI on a 16 GB laptop
+# Run times and memory
 
-The full corridor is 19.6 Mpx (7,826 km²). `scipy.interpolate.griddata` on that is not
-viable with 16 GB and no GPU: it is O(n) memory for the sample points plus the dense
-output grid, and the dense output grid alone is already ~78 MB per float32 array before
-any intermediate copy.
+**The full corridor now runs.** Measured on this laptop (16 GB RAM, no GPU), all 5 scenes:
 
-**Use `--bbox` and `--scenes` for every development run.**
+| Stage | Time | Notes |
+|---|---:|---|
+| build canonical grid | 1.1 s | 2455 x 7969 @ 20 m = 19.6 Mpx |
+| DEM warp to grid | 15 s | 10 m envelope -> 20 m UTM |
+| SAR VV load (7 tiles) | 4.6 s | per scene |
+| SAR VH load (7 tiles) | 4.9 s | per scene |
+| s01 mask | 2.6 s | |
+| s03 component filter | 1.8 s | vectorised (was >300 s) |
+| s03 FwDET (EDT) | 8.5 s | |
+| **5 scenes, end to end** | **149 s** | |
+| Peak RSS | < 2 GB | no tiling needed |
 
-## Recommended smoke test
+## What made it fit
+
+Two changes, no hardware change:
+
+1. **FwDET via Euclidean distance transform.** `scipy.ndimage.distance_transform_edt` with
+   `return_indices=True` finds the nearest boundary pixel for every pixel in O(n). The old
+   `scipy.interpolate.griddata` triangulated every boundary sample and interpolated over
+   all 19.6 M output pixels — that is what would have needed tens of GB. Measured: 8.5 s
+   for the full corridor, with a float64 distance array + int32 index pair as the only
+   large allocations.
+
+2. **Vectorised the component filter.** The original looped `labels == i` for every
+   component — on the full corridor that is 25,098 components x 19.6 M pixels. Replaced
+   with `np.bincount` for sizes and `ndimage.maximum` for the DEM-validity test, both
+   O(n_px).
+
+## Small AOI, while developing
 
 ```powershell
-cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
-$env:PYTHONPATH="$PWD\src"
-
-# 353x344 px (0.12 Mpx, ~4 MB working set) - Fargo reach, one scene
+$env:PYTHONPATH = "$PWD\src"
 python -m flooddepth.cli run --config configs\red_river_2023.toml `
   --scenes near_crest --bbox -96.83 46.83 -96.74 46.89
 ```
 
-Measured on this machine: ~20 s, peak RSS < 600 MB.
+0.12 Mpx, ~20 s. Useful when iterating on the mask or the QA gates.
 
-## Memory budget
+## Known scaling limit
 
-| AOI | Pixels | Working set (8 float32 arrays) | Verdict |
-|---|---|---|---|
-| `--bbox` 0.09° x 0.06° (Fargo) | 0.12 Mpx | ~4 MB | comfortable |
-| `--bbox` 0.2° x 0.2° | ~2 Mpx | ~64 MB | comfortable |
-| half corridor (~50 km) | ~5 Mpx | ~160 MB | fine |
-| **full corridor** | **19.6 Mpx** | **~630 MB** | arrays fit; `griddata` is the risk |
+`s03` still allocates the full `(2, H, W)` index array from `distance_transform_edt`
+(~157 MB at 19.6 Mpx). That is fine here. If the AOI grows by ~10x, tile it: overlapping
+windows of ~5 Mpx, >= 10 px overlap, mosaic the depth rasters.
 
-The raster arrays are not the problem — a 19.6 Mpx float32 is 78 MB. The problem is
-`griddata`, which triangulates every boundary sample and interpolates over every output
-pixel.
+## Verified on the full corridor
 
-### If you want the full corridor
-
-Two options, in order of effort:
-
-1. **Tile it.** Run `--bbox` over overlapping windows and mosaic the depth rasters.
-   Boundaries overlap by >= 10 px so interior WSE is consistent. This is also how the
-   CSIRO reference production layer works.
-2. **Replace `griddata` with a scanning algorithm.** FwDET-GEE uses a per-row
-   nearest-boundary scan, which is O(n) time and one output array. That removes the
-   limiting factor entirely and is the right long-term fix.
-
-Neither is implemented yet. Today: **small AOI only.**
-
-## Verified on the small AOI
-
-| Check | Value |
+| Check | Result |
 |---|---|
-| Runtime | ~20 s for 0.12 Mpx, 1 scene |
-| Deterministic | yes — two runs give identical SHA-256 (`2ACE0A23...`) |
-| Depth range | 0.00 – 3.83 m |
+| Runtime, 5 scenes | 149 s |
+| Deterministic | yes (identical SHA-256 across runs) |
 | Depth non-negative | pass |
 | Fill leakage | none |
-| Gauge scored | 1 of 6 (`in_mask`), 5 skipped as `outside_mask` |
-
-The single scored gauge is Fargo, and its residual is **-3.52 m**. This is the documented
-channel limitation (`docs/METHOD.md` section 6), not a bug: the gauge is 1.4 px from the
-nearest water pixel, FwDET interpolates the *floodplain* water surface there, and the
-river thalweg is deeper than the DEM implies. It is why `[channel].enabled = false` and
-why channel cells are not claimed as validated.
-
-## Why the ticket says "16 GB, no GPU"
-
-Nothing in this pipeline needs a GPU. Every stage is numpy/scipy/rasterio on CPU. The
-constraint is RAM, and it is entirely about **AOI size**, not about hardware class.
+| Grid conformance | pass (every output 2455 x 7969, EPSG:32614) |
+| Gauge agreement | **fails** — see `docs/DATA_DEFECTS.md` D1/D3 |

@@ -37,13 +37,37 @@ def test_sar_has_seven_segments_per_pol(data_root):
             assert found == segs, f"{scene}/{pol}: {segs ^ found}"
 
 
-def test_gauge_json_is_not_empty(data_root):
+def test_gauge_json_has_at_least_six_sites(data_root):
+    """gauge_lonlat.json is a dict {site: [name, lat, lon]}, not a list."""
+    import json
+
+    path = data_root / "_logs/gauge_lonlat.json"
+    if not path.exists():
+        pytest.skip("gauge_lonlat.json not present")
     spec = InputSpec("gauge_lonlat", "_logs/gauge_lonlat.json", "json")
-    files = spec.resolve(data_root)
-    assert files
-    res = probe_nonraster(files[0], spec)
+    res = probe_nonraster(path, spec)
     assert res.ok, res.errors
-    assert res.info.get("json_len", 0) >= 6
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(payload, dict)
+    assert len(payload) >= 6, f"only {len(payload)} gauge sites"
+    for site, entry in payload.items():
+        assert len(entry) == 3, f"{site}: expected [name, lat, lon]"
+        _name, lat, lon = entry
+        assert 45.0 < lat < 50.0 and -98.0 < lon < -95.0, f"{site} out of reach"
+
+
+def test_scene_water_levels_covers_all_scenes(data_root):
+    import json
+
+    path = data_root / "sentinel1/scene_water_levels.json"
+    if not path.exists():
+        pytest.skip("scene_water_levels.json not present")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    scenes = payload.get("scenes", [])
+    assert len(scenes) >= 5
+    for s in scenes:
+        assert "utc" in s and "levels_m_navd88" in s
+        assert len(s["levels_m_navd88"]) >= 4
 
 
 def test_aoi_is_inside_reach_latitudes():
