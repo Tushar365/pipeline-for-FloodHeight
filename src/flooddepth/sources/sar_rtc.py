@@ -3,7 +3,12 @@
 Known defects encoded here, not worked around silently:
   * fill is -32768 and is NOT declared as nodata in the GeoTIFFs
   * "rise" has no data north of ~47.85N (Grand Forks, Oslo are fill)
-  * rtc_utm15/seg1 files are EPSG:4326 on a different grid than rtc20m/seg2
+
+The Hickson->Fargo segment lives in a separate directory with a misleading name:
+`rtc_utm15/*_seg1_utm15.tif` are actually EPSG:4326, 535x575, with anisotropic pixels
+(~30 m E-W, ~19 m N-S). They overlap `rtc20m/seg2` between 46.755 and 46.760 N, so they can
+be mosaicked onto the canonical grid by ordinary warping -- the label is wrong, the data is
+usable. See `seg1_tiles` below.
 """
 
 from __future__ import annotations
@@ -42,6 +47,11 @@ class SarRtcAdapter:
         self.name = f"sar_{scene.name}_{polarisation}"
         self.tiles = sorted(
             (data_root / "sentinel1/rtc20m").glob(f"{scene.name}_{polarisation}_*.tif"))
+        # Hickson->Fargo segment, misnamed as "utm15" but actually EPSG:4326. Warped like
+        # any other source; it overlaps seg2 slightly so the mosaic is continuous.
+        self.seg1_tiles = sorted(
+            (data_root / "sentinel1/rtc_utm15").glob(
+                f"{scene.name}_{polarisation}_seg1_utm15.tif"))
         # all segments for this polarisation, used to build a grid covering the corridor
         self.all_segment_tiles = sorted(
             (data_root / "sentinel1/rtc20m").glob(f"*_{polarisation}_*.tif"))
@@ -56,10 +66,11 @@ class SarRtcAdapter:
         )
 
     def load(self, grid: CanonicalGrid) -> np.ndarray:
-        if not self.tiles:
+        if not self.tiles and not self.seg1_tiles:
             raise AdapterError(f"{self.name}: no tiles found")
         mosaic = np.full(grid.shape(), np.nan, dtype="float32")
-        for tile in self.tiles:
+        # seg1 first (Hickson->Fargo), then the 20 m corridor segments fill in northward.
+        for tile in [*self.seg1_tiles, *self.tiles]:
             arr, valid = warp_to_grid(tile, grid, resampling="bilinear")
             arr = sentinel_to_nan(arr, FILL)
             fill = np.isnan(arr) | ~valid
@@ -75,10 +86,12 @@ class SarRtcAdapter:
             "utc": self.scene.utc,
             "polarisation": self.polarisation,
             "tiles": [t.name for t in self.tiles],
-            "sha256": {t.name: sha256(t) for t in self.tiles},
+            "seg1_tiles": [t.name for t in self.seg1_tiles],
+            "sha256": {t.name: sha256(t) for t in [*self.seg1_tiles, *self.tiles]},
             "valid_aoi_north": self.scene.valid_aoi_north,
             "defects": ["fill -32768 undeclared as nodata"]
-            + (["no data north of 47.85N"] if self.scene.name == "rise" else []),
+            + (["no data north of 47.85N"] if self.scene.name == "rise" else [])
+            + (["rtc_utm15/seg1 is EPSG:4326 despite the name"] if self.seg1_tiles else []),
         }
 
 

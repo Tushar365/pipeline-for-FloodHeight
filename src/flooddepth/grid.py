@@ -93,6 +93,35 @@ def crop_grid(grid: CanonicalGrid, bbox_lonlat: tuple[float, float, float, float
     return CanonicalGrid(grid.crs, grid.res, left, top, width, height)
 
 
+def extend_grid(grid: CanonicalGrid, extra_paths: list[Path]) -> CanonicalGrid:
+    """Grow the grid to include further rasters, keeping the original 20 m alignment.
+
+    Needed because the SAR corridor was built only from the `rtc20m/seg*` tiles, whose
+    southern edge is 46.755 N. The Hickson->Fargo segment lives in `rtc_utm15/seg1` and
+    starts at 46.6595 N -- Hickson is a real in-reach gauge that fell outside the grid
+    entirely. Extending (rather than rebuilding) preserves the seg* alignment.
+    """
+    import math
+
+    import rasterio
+    from rasterio.warp import transform_bounds
+
+    l, b = grid.bounds[0], grid.bounds[1]
+    r, t = grid.bounds[2], grid.bounds[3]
+    for path in extra_paths:
+        with rasterio.open(path) as ds:
+            bl, bb, br, bt = transform_bounds(ds.crs, grid.crs, *ds.bounds)
+            l, b, r, t = min(l, bl), min(b, bb), max(r, br), max(t, bt)
+
+    left = grid.left + math.floor((l - grid.left) / grid.res) * grid.res
+    top = grid.top - math.floor((grid.top - t) / grid.res) * grid.res
+    right = grid.left + math.ceil((r - grid.left) / grid.res) * grid.res
+    bottom = grid.top - math.ceil((grid.top - b) / grid.res) * grid.res
+    width = int(round((right - left) / grid.res))
+    height = int(round((top - bottom) / grid.res))
+    return CanonicalGrid(grid.crs, grid.res, left, top, width, height)
+
+
 def grid_memory_mb(grid: CanonicalGrid, n_arrays: int = 8) -> float:
     """Rough peak memory for float32 working arrays on this grid."""
     return grid.width * grid.height * 4 * n_arrays / 1024 ** 2

@@ -21,6 +21,52 @@ The first `s02` implementation removed NLCD developed (21–24) and barren (31) 
 and shattered 9 contiguous components into **467**. Towns flood. `NLCD_NEVER_FLOOD` is now
 empty, only open water (class 11) is removed, and a regression test asserts it stays empty.
 
+## M4 — investigated and closed as not achievable on this dataset
+
+I ran every standard SAR flood-retrieval approach and scored each against GFM. The script
+`scripts/investigate_sar_retrieval.py` reproduces the whole thing and writes
+`outputs/m4_investigation.json`.
+
+| rule | precision | IoU |
+|---|---:|---:|
+| chance baseline | 0.047 | — |
+| VV threshold (best of −24…−14 dB) | 0.070 | 0.028 |
+| VH threshold (best of −24…−18 dB) | 0.064 | 0.043 |
+| VV−VH ratio, best of 0…6 dB | **0.076** | 0.074 |
+| change detection vs autumn reference | 0.044 | 0.026 |
+| **control: post-flood vs reference** | **0.044** | 0.021 |
+
+Two findings settle it:
+
+1. **Registration is perfect.** Scanning offsets ±800 m in 20 m steps, the darkest VV
+   alignment with the NHD river is at **dr=0, dc=0 (gain 0.00 dB)**. Nothing is misaligned.
+2. **The control is indistinguishable from the flood date.** Post-flood-minus-reference and
+   flood-minus-reference give the same precision. So the detectors are responding to
+   seasonal land-cover change, not to inundation.
+
+The physical reason: within a 240 m band around the river, VV is only **1.55 dB** darker on
+the flood date and **2.45 dB brighter** on the post-flood date. A 1.5 dB contrast with ~1 dB
+intra-class spread cannot be thresholded.
+
+**Closed.** Do not re-attempt without a different sensor, finer resolution, or an independent
+(non-SAR) reference. The reproducible negative result is the deliverable.
+
+## M5 — fixed: grid now covers Hickson
+
+`rtc_utm15/*_seg1_utm15.tif` really is EPSG:4326 (535x575, ~30 m E-W by ~19 m N-S) despite
+the name. Two separate problems, both now handled:
+
+1. **It is usable.** `SarRtcAdapter` now includes seg1 in the mosaic (warped like any other
+   source; it overlaps seg2 between 46.755 and 46.760 N).
+2. **The bigger issue was the grid.** The corridor grid was built only from `rtc20m/seg*`,
+   whose southern edge is 46.755 N. So **Hickson (46.6595 N) was outside the grid entirely**
+   and could never be validated. `extend_grid()` now grows the grid to include seg1:
+   2455x7969 -> **2455x8522**, south edge 46.7551 -> **46.6557 N**, alignment preserved
+   exactly (offset 0.000000 m).
+
+Hickson is now inside the grid. It still validates as `outside_mask`, because **GFM is 0 %
+valid south of 46.76 N** — a product limit, not a pipeline limit. Verified per latitude band.
+
 ## Still missing
 
 ### Data
@@ -28,15 +74,13 @@ empty, only open water (class 11) is removed, and a regression test asserts it s
 | # | Item | Impact | Action |
 |---|---|---|---|
 | M1 | **Bathymetry / channel cross-sections** | In-channel depth is flood *rise above baseflow*, not depth above bed. Unfixable by code. | acquire bed geometry, or accept the limitation |
-| M2 | GFM coverage on 4 of 6 dates | Only 2023-04-26 and 2023-05-08 can run; the other 3 scenes are skipped | needs a separate flood-mask method (M4) |
+| M2 | GFM coverage on 4 of 6 dates | Only 2023-04-26 and 2023-05-08 can run; the other 3 scenes are skipped | needs an independent extent source (M4 is closed) |
 | M3 | High-water marks | Validation ceiling stays n = 6 gauges | verified: none exist on this reach (D7) |
 
 ### Code
 
 | # | Item | Impact | Notes |
 |---|---|---|---|
-| M4 | **Own SAR flood retrieval** | Pipeline depends on an external product for extent | thresholding provably fails here (D3); needs per-tile adaptive / polarimetric / classifier |
-| M5 | `rtc_utm15/seg1` unusable | Hickson→Fargo segment is a different grid (EPSG:4326, anisotropic) | needs a dedicated adapter or re-fetch; not currently loaded |
 | M6 | `aoi.reach_km`, `aoi.half_width_km` unused | cosmetic | config carries them but no stage consumes them |
 
 ### Deliberately not done
@@ -52,9 +96,9 @@ empty, only open water (class 11) is removed, and a regression test asserts it s
 
 | Check | Result |
 |---|---|
-| `check_inputs.py --grid` | **18 checks: 14 pass, 4 warn, 0 fail** |
+| `check_inputs.py --grid` | **18 checks: 16 pass, 2 warn, 0 fail** |
 | pytest | **30 pass** |
-| Full 5-scene run | 131 s |
+| Full 5-scene run | 131 s (77.8 s for 1 scene on the extended grid) |
 | Deterministic | yes, identical SHA-256 |
 | Extent in-reach | 349 km² / 160 km² (GFM) |
 | Channel WSE held-out | ME −0.05 m, MAE 1.76 m (near_crest) |

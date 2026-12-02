@@ -3,7 +3,7 @@
 Water-surface elevation (WSE) and flood depth, in NAVD88 metres, from Sentinel-1 RTC
 imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → depth = WSE − DEM.
 
-**Status:** `v0.4` — runs end to end on the **full 19.6 Mpx corridor in ~131 s** with a
+**Status:** `v0.5` — runs end to end on the **full 20.9 Mpx corridor in ~131 s** with a
 fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**

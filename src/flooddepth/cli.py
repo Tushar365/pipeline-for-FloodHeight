@@ -51,7 +51,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     """Run every configured scene end to end: mask -> FwDET -> uncertainty -> validate."""
     import numpy as np
 
-    from flooddepth.grid import build_grid, crop_grid, grid_memory_mb, warp_to_grid
+    from flooddepth.grid import (
+        build_grid, crop_grid, extend_grid, grid_memory_mb, warp_to_grid,
+    )
     from flooddepth.run import (
         build_manifest, sha256_file, write_bool_raster, write_json, write_raster,
     )
@@ -81,6 +83,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     # ---- canonical grid from the SAR corridor ----
     all_tiles = sorted((data_root / "sentinel1/rtc20m").glob("*.tif"))
     grid = build_grid(all_tiles)
+
+    # The corridor tiles stop at 46.755 N, which excludes Hickson (46.6595 N). The
+    # Hickson->Fargo segment is in rtc_utm15/seg1; extend the grid so it is usable.
+    seg1_all = sorted((data_root / "sentinel1/rtc_utm15").glob("*.tif"))
+    if seg1_all:
+        before = (grid.width, grid.height)
+        grid = extend_grid(grid, seg1_all)
+        if (grid.width, grid.height) != before:
+            print(f"grid extended for seg1: {before[0]}x{before[1]} -> "
+                  f"{grid.width}x{grid.height}")
+
     print(f"grid: {grid.crs} {grid.width}x{grid.height} @ {grid.res} m "
           f"({grid.width * grid.height / 1e6:.1f} Mpx)")
 
