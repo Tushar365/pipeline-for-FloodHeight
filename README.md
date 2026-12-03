@@ -9,9 +9,14 @@ fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
 
 Current state: extents come from GFM (2 of 6 dates), the channel water surface is
-gauge-anchored and leave-one-gauge-out validated (**ME −0.05 m, MAE 1.76 m**), runs are
-deterministic, and the DEM is verified bare-earth against an independent product
-(median difference 0.014 m).
+gauge-anchored and leave-one-gauge-out validated (**MAE 0.76 m**), runs are deterministic,
+and the DEM is verified bare-earth against an independent product (median difference
+0.014 m).
+
+**No independent height validation exists for this reach.** ICESat-2 beams do not cross it
+(nearest 214 km) and SWOT coverage is unconfirmed — see `docs/HOW_TO_GET_WATER_HEIGHT.md`
+Part 3. Every accuracy figure here is **gauge-internal**, not truth-referenced. The honest
+statement is "consistent with the gauge network to 0.76 m MAE", not "accurate to 0.76 m".
 
 **Read the semantics carefully.** Near-infrared lidar does not penetrate water, so the DEM
 holds the *low-flow water surface* in the channel. In-channel the pipeline therefore reports

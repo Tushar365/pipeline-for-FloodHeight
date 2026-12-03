@@ -75,20 +75,21 @@ Replaced linear-in-latitude interpolation in `s04` with a natural cubic spline. 
 leave-one-gauge-out error on every one of the 5 scenes (MAE 1.484 -> 0.728 m on near_crest;
 max error 4.04 -> 2.54 m). Config: `[channel] interp = "spline"`.
 
-### Independent altimetry validation — BLOCKED on credentials
+### Independent altimetry validation — NOT POSSIBLE with this data
 
-The ICESat-2 ATL13 and SWOT granules exist and their URLs were resolved, but downloading
-requires a valid Earthdata Login. A `.netrc` exists on this machine with an
-`urs.earthdata.nasa.gov` entry, but **EDL rejects it (HTTP 401)**, so it is stale. Built
-`scripts/validate_against_altimetry.py` in full anyway: it reads ATL13 `ht_ortho`,
-restricts shots to the reach, and scores them against the gauge-anchored surface. It has
-not been run against real data.
+Credentials were fixed (EDL token obtained), six ATL13 granules were downloaded (764 MB),
+and every beam was inspected. **No ICESat-2 beam crosses this reach**: nearest approach to
+Fargo is 214 km, most beams 425–432 km. The earlier "10 granules over the reach" claim came
+from trusting CMR's bounding-box match, but an ATL13 granule is a ~2,800 km along-track
+strip, so its bbox overlaps the reach regardless of where the beams actually are. Same
+problem for SWOT, whose granules carry continent-scale bounding rectangles.
 
-To unblock: refresh the Earthdata Login credentials, `uv pip install h5py`, then
+`scripts/validate_against_altimetry.py` is complete and correct, but has no suitable input
+for this reach. The downloaded granules have been deleted. See
+`HOW_TO_GET_WATER_HEIGHT.md` Part 3 for the per-beam evidence.
 
-```
-python scripts/validate_against_altimetry.py --atl13 ATL13_20230414*.h5 ATL13_20230506*.h5
-```
+**Untested avenue:** query SWOT by *river reach ID* rather than bbox. If the Red River of
+the North is a named SWOT reach, its `Node` product gives virtual stations directly.
 
 ## Still missing
 

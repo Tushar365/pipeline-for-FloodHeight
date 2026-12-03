@@ -120,40 +120,64 @@ This is corroborated by our own numbers this week. Error budget on this reach, m
 
 ## Part 3 — What data ACTUALLY exists over this reach
 
-Verified by querying NASA CMR for the bounding box `-97.25,46.6,-96.65,48.25`.
+**CORRECTED 2026-12-02.** An earlier version of this section claimed 10 ICESat-2 granules
+and 20 SWOT granules "over the reach". **That was wrong.** Both claims came from trusting
+NASA CMR's bounding-box match, and for these products the granule envelope is enormous:
 
-### ICESat-2 ATL13 — Inland Surface Water
+- an **ICESat-2 ATL13 granule is a ~2,800 km along-track strip** (e.g. `lat 27.0–59.5,
+  lon −99.4–−94.7`). Its bbox overlaps the reach even when no beam comes near it.
+- a **SWOT RiverSP granule carries a continent-scale BoundingRectangle**
+  (e.g. `35.5–57.7 N, −100.4–−89.3 E`).
 
-| | |
-|---|---|
-| Granules over reach, Mar–Jun 2023 | **10** |
-| Includes | **2023-04-14**, **2023-05-06** |
-| Product | `ATL13_*.h5` — water surface height per water body |
-| Access | NSIDC, Earthdata login (free) |
+A bbox match therefore says nothing about whether the instrument looked at this river.
 
-This brackets the 2023-04-26 crest. **Two independent height measurements across the flood
-event already exist and are not being used.**
+### ICESat-2 — VERIFIED: does not sample this reach
 
-### SWOT River Single-Pass (Reach + Node)
+Checked by opening the granules and reading every beam's `segment_lat` / `segment_lon`.
+Nearest approach to Fargo (46.861 N, −96.783 E), per beam, for the 2023-04-14 granule:
 
-| | |
-|---|---|
-| Granules over reach, Mar–Jul 2023 | **20** (Reach), plus matching Node products |
-| Dates | 2023-03-29 through 2023-04-12 (and further into 2024) |
-| Products | `SWOT_L2_HR_RiverSP_{Reach,Node}` — WSE, width, slope per river reach |
-| Access | PO.DAAC, Earthdata login |
+| Beam | Nearest approach to Fargo |
+|---|---:|
+| gt3r | **214 km** |
+| gt3l | 214 km |
+| gt2l | 221 km |
+| gt2r | 425 km |
+| gt1r | 429 km |
+| gt1l | 432 km |
 
-SWOT's Rech/Node products are **already-assembled virtual stations**: they give water
-surface elevation along the river without you having to process the pixel cloud.
+**No beam crosses the reach.** Six granules (764 MB) were downloaded and are useless for
+this river. ICESat-2's beams simply did not pass over this reach during the 2023 flood
+window.
 
-### Not available
+### SWOT — NOT VERIFIED, and probably not usable
 
-- **Sentinel-3 SRAL / Sentinel-6**: no inland-water collections indexed for this bbox.
-  Ocean-designed, ~300 m footprint — not useful on a ~100 m river.
-- **High-water marks**: zero on this reach (verified previously). Not a satellite product
-  but the classic validation source, and it does not exist here.
+SWOT's bbox match is equally uninformative (continent-scale rectangles). The RiverSP
+product is organised per **river reach ID**, so the correct test is whether the Red River of
+the North exists as a SWOT reach in the river database — that query has **not** been run.
+Do not assume coverage.
 
----
+### The honest position
+
+**No independent satellite height observation is confirmed to exist over this reach for the
+2023 flood.** The 6 USGS gauges remain the best available check, and they are level 2 in the
+evidence hierarchy (Part 4b), not level 1.
+
+This is a genuine limitation of the data landscape, not of the pipeline. It means:
+
+- the water-surface product **cannot be validated against an independent height sensor**
+  with the data currently available;
+- any accuracy figure quoted is **gauge-internal** (leave-one-gauge-out), not truth-referenced;
+- the honest uncertainty statement is "consistent with the gauge network to 0.76 m MAE",
+  not "accurate to 0.76 m".
+
+### What would change this
+
+1. **Check the full ICESat-2 archive** (not just 2023) for any beam crossing the reach — useful
+   for datum consistency, not for this event's crest.
+2. **Query SWOT by river reach ID** rather than bbox. If the Red River is a named SWOT reach,
+   `Node` products give virtual stations directly. This is the one untested avenue.
+3. **Surveyed high-water marks** — verified zero exist on this reach.
+4. **A calibrated hydrodynamic model** — independent estimate, different error structure.
 
 ## Part 4 — The recommended method for this task
 

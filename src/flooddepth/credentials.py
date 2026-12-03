@@ -40,13 +40,23 @@ def load_env(path: Path | None = None) -> dict[str, str]:
     return values
 
 
+PLACEHOLDERS = {
+    "",
+    "PUT_YOUR_USERNAME_HERE",
+    "PUT_YOUR_PASSWORD_HERE",
+    "your_username_here",
+    "your_password_here",
+}
+
+
 def get(name: str, env: dict[str, str] | None = None) -> str | None:
-    """Look up a setting: real environment wins over .env."""
+    """Look up a setting: real environment wins over .env. Placeholders count as unset."""
     if os.environ.get(name):
-        return os.environ[name]
+        val = os.environ[name].strip()
+        return None if val in PLACEHOLDERS else val
     env = env if env is not None else load_env()
-    val = env.get(name)
-    return val or None
+    val = (env.get(name) or "").strip()
+    return None if val in PLACEHOLDERS else val
 
 
 def has_credentials(env: dict[str, str] | None = None) -> bool:
@@ -101,11 +111,15 @@ def fetch_token(env: dict[str, str] | None = None, timeout: int = 40) -> str | N
 def check(verbose: bool = True) -> bool:
     """Validate that working credentials are configured. Returns True if a token is obtained."""
     env = load_env()
+    env_path = REPO_ROOT / ".env"
     if not has_credentials(env):
         if verbose:
             print("No Earthdata credentials found.")
             print(f"  Create one free at https://{EDL_HOST}/users/new")
-            print(f"  Then copy .env.example to {REPO_ROOT / '.env'} and fill it in.")
+            print(f"  Then edit {env_path} and set:")
+            print("      EARTHDATA_USERNAME=<your username>")
+            print("      EARTHDATA_PASSWORD=<your password>")
+            print("  (values must not be quoted, and no spaces around '=')")
         return False
     token = fetch_token(env)
     if token:

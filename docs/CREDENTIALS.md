@@ -1,8 +1,11 @@
 # Earthdata Login credentials
 
-Needed for: **ICESat-2 ATL13** and **SWOT** granules — the independent satellite height
-measurements used to validate the water surface (see
-`docs/HOW_TO_GET_WATER_HEIGHT.md` Part 4b).
+Needed only for downloading **ICESat-2 ATL13** and **SWOT** granules.
+
+> **Important:** as of the current audit, **no ICESat-2 beam crosses this reach** (nearest
+> approach to Fargo is 214 km — see `HOW_TO_GET_WATER_HEIGHT.md` Part 3). Credentials are
+> set up and working, but there is currently nothing useful to download for this river.
+> The tooling is retained for other reaches and for a SWOT reach-ID query.
 
 You do **not** need credentials to run the pipeline itself, or to browse what exists
 (`--list` uses the public CMR catalogue).
