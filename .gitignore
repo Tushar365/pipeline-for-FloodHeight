@@ -14,3 +14,7 @@ __pycache__/
 *.netrc
 .netrc
 cookies.txt
+
+# jupyter runtime dirs
+.jupyter/
+.ipynb_checkpoints/

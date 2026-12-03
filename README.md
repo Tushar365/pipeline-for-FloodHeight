@@ -68,6 +68,15 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 > uses a Euclidean distance transform instead of `griddata`. No GPU is used or needed.
 > See `docs/TEST_RUN.md`.
 
+## Understand it visually
+
+New to this? Open **[`notebooks/explain_pipeline.ipynb`](notebooks/explain_pipeline.ipynb)**.
+It walks through the pipeline in five steps with a picture at each one — where the water is,
+what the ground height is, how the water surface is measured at the flood edge, how depth is
+just a subtraction, and whether it agrees with the river gauges. No background assumed.
+
+Figures are embedded, so it reads fine on GitHub without running anything.
+
 ## Documentation
 
 | Document | Contents |
