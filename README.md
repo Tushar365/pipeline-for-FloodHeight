@@ -82,6 +82,7 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 | [`docs/GAP_AUDIT.md`](docs/GAP_AUDIT.md) | **What is missing, what was fixed, what is deliberately not done** |
 | [`docs/HOW_TO_GET_WATER_HEIGHT.md`](docs/HOW_TO_GET_WATER_HEIGHT.md) | **Research: how to obtain flood water height from satellite, and what data exists here** |
 | [`docs/CREDENTIALS.md`](docs/CREDENTIALS.md) | Earthdata Login setup for altimetry downloads (`.env`) |
+| [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) | **Exactly which data is required (1.26 GB) vs verification-only, and what was deleted** |
 
 ## Design rules
 
