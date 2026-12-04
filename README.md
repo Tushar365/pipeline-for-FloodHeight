@@ -70,14 +70,24 @@ Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `dep
 
 ## Understand it visually
 
-New to this? Open **[`notebooks/explain_pipeline.ipynb`](notebooks/explain_pipeline.ipynb)**.
-It walks through the pipeline in five steps with a picture at each one — where the water is,
-what the ground height is, how the water surface is measured at the flood edge, how depth is
-just a subtraction, and whether it agrees with the river gauges. No background assumed.
+Open **[`notebooks/flood_depth_explained.ipynb`](notebooks/flood_depth_explained.ipynb)**.
+Five steps, a picture at each: where the water is, how high the ground is, how the water
+surface is measured at the flood edge, how depth is a subtraction, and whether it agrees
+with the river gauges.
 
-Figures are embedded, so it reads fine on GitHub without running anything.
-**If the cells error with `ModuleNotFoundError`, you are on the wrong kernel — select
-"Flooddepth (.venv)". See [`docs/RUN_NOTEBOOK.md`](docs/RUN_NOTEBOOK.md).**
+**This project uses a virtual environment, and the notebook requires it.** That is normal
+Python practice, and `.vscode/settings.json` already points VS Code at it. In VS Code:
+select the kernel **`.venv`** (top-right). The first cell verifies it and refuses to run on
+any other interpreter, telling you what to do.
+
+```powershell
+# create the environment (once)
+uv venv --python 3.12 .venv
+uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib pytest ipykernel
+
+# make the package importable from it
+.\venv\Scripts\python.exe scripts\repair_env.py
+```
 
 ## Documentation
 
