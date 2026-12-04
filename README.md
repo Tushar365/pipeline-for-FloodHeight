@@ -76,6 +76,8 @@ what the ground height is, how the water surface is measured at the flood edge, 
 just a subtraction, and whether it agrees with the river gauges. No background assumed.
 
 Figures are embedded, so it reads fine on GitHub without running anything.
+**If the cells error with `ModuleNotFoundError`, you are on the wrong kernel — select
+"Flooddepth (.venv)". See [`docs/RUN_NOTEBOOK.md`](docs/RUN_NOTEBOOK.md).**
 
 ## Documentation
 

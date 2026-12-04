@@ -1,14 +1,15 @@
 """Re-run the explainer notebook without Jupyter.
 
 nbconvert/ipykernel cannot run in this sandbox (Jupyter's kernel manager makes file-ACL
-calls that Windows denies here). This executes the notebook's code cells in-process,
-saves every figure to docs/figures/, and re-embeds them.
+calls Windows denies here). This executes the notebook's code cells in-process from a
+given working directory and regenerates docs/figures/nb_*.png.
 
     python scripts/build_explainer_notebook.py
+    python scripts/build_explainer_notebook.py --cwd notebooks
 """
 from __future__ import annotations
 
-import io
+import argparse
 import os
 import sys
 import traceback
@@ -19,48 +20,57 @@ FIGDIR = REPO / "docs" / "figures"
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cwd", default=None,
+                    help="directory to run from (default: repo root). Use 'notebooks' "
+                         "to test the notebook's path-independence.")
+    args = ap.parse_args()
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import nbformat
 
-    nb_path = REPO / "notebooks/explain_pipeline.ipynb"
-    nb = nbformat.read(str(nb_path), as_version=4)
+    run_dir = REPO / args.cwd if args.cwd else REPO
+    os.chdir(run_dir)
+    # remove only this repo's src from sys.path, keep site-packages
+    sys.path = [p for p in sys.path
+                if not (p.lower().endswith("src") and "pipeline--v.1" in p.lower())]
 
-    os.chdir(REPO)
-    sys.path.insert(0, str(REPO / "src"))
+    nb = nbformat.read(str(REPO / "notebooks/explain_pipeline.ipynb"), as_version=4)
     FIGDIR.mkdir(parents=True, exist_ok=True)
-
     ns: dict = {"__name__": "__main__"}
-    fig_n = 0
-    ok = fail = 0
+    fig_n = ok = fail = 0
 
     for i, cell in enumerate(nb.cells):
         if cell.cell_type != "code":
             continue
         old_show = plt.show
+        state = [fig_n]
 
         def show(*a, **k):
-            nonlocal_fig[0] += 1
+            state[0] += 1
             for num in plt.get_fignums():
-                plt.figure(num).savefig(
-                    FIGDIR / f"nb_{nonlocal_fig[0]:02d}.png",
-                    dpi=130, bbox_inches="tight")
+                plt.figure(num).savefig(FIGDIR / f"nb_{state[0]:02d}.png",
+                                        dpi=130, bbox_inches="tight")
             plt.close("all")
 
-        nonlocal_fig = [fig_n]
         plt.show = show
         try:
             exec(compile(cell.source, f"cell{i}", "exec"), ns)
             ok += 1
+        except SystemExit as e:
+            fail += 1
+            print(f"cell {i} SystemExit: {e}")
         except Exception:
             fail += 1
             print(f"cell {i} FAILED")
             traceback.print_exc(limit=3)
         finally:
             plt.show = old_show
-            fig_n = nonlocal_fig[0]
+            fig_n = state[0]
 
+    print(f"cwd={run_dir}")
     print(f"{ok} cells ok, {fail} failed, {fig_n} figures -> {FIGDIR}")
     return 1 if fail else 0
 
