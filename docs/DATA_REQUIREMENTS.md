@@ -33,10 +33,10 @@ That is enough for `s01 → s03 → s05 → s06`. `s02` and `s04` are optional c
 
 | Need | Path | Contract | Status |
 |---|---|---|---|
-| 1 m DEM | `dem\tiles\USGS_1M_14_x*.tif` | float32, **EPSG:26914**, 1 m, nodata `-999999` | ⚠️ 12 of 27 planned (~1.76 GB); 14 missing. Covers no more than ~40 % of reach |
+| 1 m DEM | `dem\tiles\USGS_1M_14_x*.tif` | float32, **EPSG:26914**, 1 m, nodata `-999999` | ✅ **27 of 27 present (4.4 GB)**. Cross-check only: covers 21.1 % of the corridor and cannot improve a 20 m output grid |
 | 1 m DEM plan | `dem\coverage_plan_corrected_2km.json`, `dem\remaining_tiles.json` | tile list + URLs | ✅ plan only |
 | SAR segment 1 | `sentinel1\rtc_utm15\{scene}_{vv,vh}_seg1_utm15.tif` | **EPSG:4326**, 535x575, ~0.00027° | ⚠️ misnamed; different grid from `rtc20m\seg2`; cannot mosaic without resample. Hickson→Fargo only |
-| Earlier SAR set | `sentinel1\rtc\` | 20 m, 50 files | fallback only; different shapes/times |
+| Earlier SAR set | *deleted* | — | superseded by tc20m; removed in cleanup |
 | AHPS crests | `hwm\ahps_2023_crest_reconciliation.json` | derived from USGS 63160 | ⚠️ **not independent truth** — Δ = 0.000 ft vs USGS |
 | Snow assessment | `weather\snow_ice_assessment.json` | justifying the autumn reference date | ✅ not an estimator input |
 | GHCN station data | `weather\*.csv.gz`, `ghcnd-*.txt` | — | ✅ not an estimator input |
@@ -78,3 +78,4 @@ Only one is blocking:
 
 The 14 missing 1 m DEM tiles are listed with URLs in `dem\remaining_tiles.json` and
 `dem\coverage_plan_corrected_2km.json` — optional, improves resolution only.
+

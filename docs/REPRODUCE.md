@@ -114,6 +114,7 @@ This is the reuse test: **if adding a reach requires editing a stage, the abstra
 | 6 in-reach gauges | `hydrograph_summary.json` + reach bbox |
 | zero HWMs | `hwm\stn_hwm_reach_subset.json` == `[]` |
 | GFM 2 of 6 dates | `FINAL_REPORT.md` §3.4 |
-| 12 of 27 1 m tiles | `dem\tiles\` file count vs `coverage_plan_corrected_2km.json` |
+| 27 of 27 1 m tiles | `dem\tiles\` file count vs `coverage_plan_corrected_2km.json` |
 | ft->m gauge conversion correct | reproduced `hydrograph_summary.json` peaks exactly (10/10 gauges, diff +0.000 m) |
 | pipeline is deterministic | two runs, identical SHA-256 of `near_crest_depth.tif` |
+

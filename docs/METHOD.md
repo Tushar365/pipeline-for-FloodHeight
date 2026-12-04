@@ -58,9 +58,9 @@ M_flood = M & ~(JRC_occurrence >= 50%) & ~(NLCD in {11, 12})
 Rationale: false positives concentrate on permanent river/lake surfaces. This is the
 "permanent water correction" stage present in the reference implementation.
 
-> **Blocked:** the JRC tiles on disk cover 30–40 °N; the reach is 46.6–48.3 °N. Until the
-> correct `..._50N...` tile is downloaded, `s02` runs with `permanent_water.enabled = false`
-> and records that in the manifest.
+> **Status: working.** The correct JRC `50N` tiles were fetched (100 % AOI overlap) and
+> `[permanent_water].enabled = true`. Measured on the 2023-04-26 scene: 3.0 % of flood
+> pixels removed as permanent water, a further 1.2 % as non-floodable land cover.
 
 ## 3. Boundary WSE (`s03_fwdet` part 1)
 
@@ -217,4 +217,5 @@ Random-pixel CV is forbidden: neighbouring pixels are not independent and it inf
 | Reads whole DEM per tile | windowed reads; 1 m tiles are 10 012 x 10 012 |
 
 Not reused: the `mdb_fwdet` dask/S3 layer, `.env` config, MDB region hard-coding.
+
 

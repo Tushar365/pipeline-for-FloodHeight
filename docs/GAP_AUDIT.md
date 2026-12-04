@@ -139,13 +139,15 @@ the North is a named SWOT reach, its `Node` product gives virtual stations direc
 |---|---|
 | `check_inputs.py --grid` | **18 checks: 16 pass, 2 warn, 0 fail** |
 | pytest | **30 pass** |
-| Full 5-scene run | 131 s (77.8 s for 1 scene on the extended grid) |
+| Full 5-scene run | 135 s (measured on the extended 20.9 Mpx grid) |
 | Deterministic | yes, identical SHA-256 |
 | Extent in-reach | 349 km² / 160 km² (GFM) |
-| Channel WSE held-out | ME −0.05 m, MAE 1.76 m (near_crest) |
+| Channel WSE held-out | ME −0.29 m, MAE **0.76 m** (near_crest, spline) |
 
 The 4 warnings are all expected and documented: `sar_rise` (4/6 gauges by design),
 two `permanent_water_*` families (the old 40 °N tiles are still on disk alongside the new
 50 °N ones, so the glob matches both), and `gfm_flood_extent` (4 of 6 tiles are nodata
 in-reach).
+
+
 

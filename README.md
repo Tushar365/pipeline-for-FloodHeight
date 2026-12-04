@@ -3,7 +3,7 @@
 Water-surface elevation (WSE) and flood depth, in NAVD88 metres, from Sentinel-1 RTC
 imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → depth = WSE − DEM.
 
-**Status:** `v0.5` — runs end to end on the **full 20.9 Mpx corridor in ~131 s** with a
+**Status:** `v0.5` — runs end to end on the **full 20.9 Mpx corridor in ~135 s** with a
 fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
@@ -89,5 +89,6 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 Inputs: Sentinel-1 RTC (CC-BY-4.0, via ASF), 3DEP (public domain), USGS NWIS (public domain),
 JRC Global Surface Water (non-commercial terms unclear — flagged), NLCD (public domain),
 NHD (public domain), GFM (Copernicus EMS). See `docs/DATA_REQUIREMENTS.md` for per-layer notes.
+
 
 

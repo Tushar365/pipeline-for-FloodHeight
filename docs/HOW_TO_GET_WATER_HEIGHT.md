@@ -200,8 +200,10 @@ water surfaces" — which is a fundamentally better-posed problem.
 
 Concretely, the next step for this task is:
 
-1. **Acquire ICESat-2 ATL13** for the 2023-04-14 and 2023-05-06 granules over the reach.
-   Extract per-water-body `ht_ortho` (orthometric height) along the river.
+1. ~~**Acquire ICESat-2 ATL13** for the 2023-04-14 and 2023-05-06 granules.~~
+   **ATTEMPTED AND FAILED** - six granules were downloaded (764 MB) and every beam
+   inspected; the nearest beam to Fargo is **214 km** away. No beam crosses this reach.
+   See Part 3. The granules were deleted.
 2. **Acquire SWOT RiverSP Node/Reach** for the 2023-04 passes. These give WSE at virtual
    stations along the channel.
 3. **Compare both against the 6 USGS gauges** at matching times. That is a genuine
@@ -209,8 +211,8 @@ Concretely, the next step for this task is:
    arithmetic — the first time this project would have a height check that is not
    circular.
 4. **Feed both into `s04_channel`** as additional anchors, replacing the pure
-   latitude interpolation. Expect the 1.76 m MAE to fall substantially, because the gaps
-   between gauges get filled by independent measurements.
+   latitude interpolation. (Not achievable here: no altimetry covers this reach.)
+
 5. **Only then** decide whether a hydraulic model (family D) is worth it.
 
 ### What this does NOT solve
@@ -273,7 +275,7 @@ instructive: at Drayton and Pembina the FwDET surface is the *floodplain* water 
 flat river is not an error, it is two different surfaces being subtracted.
 
 **This is exactly why the gauge-anchored channel stage (`s04`) was necessary**, and why its
-own validation is leave-one-gauge-out (ME −0.05 m, MAE 1.76 m) rather than
+own validation is leave-one-gauge-out (MAE 0.76 m) rather than
 satellite-vs-gauge.
 
 ### The hierarchy of what counts as evidence
@@ -358,3 +360,4 @@ No authentication is needed to *search*; downloading does require a free Earthda
 3. SWOT Level 2 River Single-Pass Vector Data Product, Version D. PO.DAAC.
    `SWOT_L2_HR_RiverSP_D`
 4. ATLAS/ICESat-2 L3A Along Track Inland Surface Water Data, Version 007. NSIDC. `ATL13`
+

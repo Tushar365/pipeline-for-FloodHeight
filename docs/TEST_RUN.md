@@ -4,14 +4,14 @@
 
 | Stage | Time | Notes |
 |---|---:|---|
-| build canonical grid | 1.1 s | 2455 x 7969 @ 20 m = 19.6 Mpx |
+| build canonical grid | 1.1 s | 2455 x 8522 @ 20 m = 20.9 Mpx (after seg1 extension) |
 | DEM warp to grid | 15 s | 10 m envelope -> 20 m UTM |
 | SAR VV load (7 tiles) | 4.6 s | per scene |
 | SAR VH load (7 tiles) | 4.9 s | per scene |
 | s01 mask | 2.6 s | |
 | s03 component filter | 1.8 s | vectorised (was >300 s) |
 | s03 FwDET (EDT) | 8.5 s | |
-| **5 scenes, end to end** | **149 s** | |
+| **5 scenes, end to end** | **135 s** | measured after the seg1 grid extension |
 | Peak RSS | < 2 GB | no tiling needed |
 
 ## What made it fit
@@ -43,16 +43,18 @@ python -m flooddepth.cli run --config configs\red_river_2023.toml `
 ## Known scaling limit
 
 `s03` still allocates the full `(2, H, W)` index array from `distance_transform_edt`
-(~157 MB at 19.6 Mpx). That is fine here. If the AOI grows by ~10x, tile it: overlapping
+(~167 MB at 20.9 Mpx). That is fine here. If the AOI grows by ~10x, tile it: overlapping
 windows of ~5 Mpx, >= 10 px overlap, mosaic the depth rasters.
 
 ## Verified on the full corridor
 
 | Check | Result |
 |---|---|
-| Runtime, 5 scenes | 149 s |
+| Runtime, 5 scenes | 135 s |
 | Deterministic | yes (identical SHA-256 across runs) |
 | Depth non-negative | pass |
 | Fill leakage | none |
-| Grid conformance | pass (every output 2455 x 7969, EPSG:32614) |
+| Grid conformance | pass (every output 2455 x 8522, EPSG:32614) |
 | Gauge agreement | **fails** — see `docs/DATA_DEFECTS.md` D1/D3 |
+
+
