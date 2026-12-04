@@ -42,6 +42,13 @@ def build_grid(segment_paths: list[Path], crs: str = CRS_DEFAULT,
     import rasterio
     from rasterio.warp import transform_bounds
 
+    segment_paths = list(segment_paths)
+    if not segment_paths:
+        raise ValueError(
+            "build_grid() received no raster paths. The caller's glob matched nothing - "
+            "check the data path. (An empty list used to surface as "
+            "'OverflowError: cannot convert float infinity to integer'.)")
+
     l = b = float("inf")
     r = t = float("-inf")
     for p in segment_paths:
@@ -129,11 +136,19 @@ def grid_memory_mb(grid: CanonicalGrid, n_arrays: int = 8) -> float:
 
 def _floor_to(v: float, step: float) -> float:
     import math
+    if not math.isfinite(v):
+        raise ValueError(
+            f"cannot snap a non-finite bound ({v}) to a grid. This means the input "
+            "rasters had no usable extent.")
     return math.floor(v / step) * step
 
 
 def _ceil_to(v: float, step: float) -> float:
     import math
+    if not math.isfinite(v):
+        raise ValueError(
+            f"cannot snap a non-finite bound ({v}) to a grid. This means the input "
+            "rasters had no usable extent.")
     return math.ceil(v / step) * step
 
 
