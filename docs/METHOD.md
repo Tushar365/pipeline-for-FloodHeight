@@ -4,6 +4,12 @@ Target quantity: **water-surface elevation (WSE)** in NAVD88 metres, and **depth
 FwDET v2.0 (Cohen et al. 2019) with the two v2.0 additions the CSIRO reference implementation
 lacks: a cost-raster barrier and a coastal filter.
 
+> **Validity limit, measured.** This method needs gauges. With a gap in the sampled
+> shoreline, surface error rises to **5.07 m MAE** (worst 18.1 m); with the 6 gauges in
+> place it is 0.73 m. See `VALIDATION_RESULTS.md` and
+> `scripts/validate_spatial_holdout.py`. Do not present the 0.73 m figure as an ungauged
+> retrieval accuracy.
+
 ## 0. Notation
 
 | Symbol | Meaning |
@@ -211,3 +217,4 @@ Random-pixel CV is forbidden: neighbouring pixels are not independent and it inf
 | Reads whole DEM per tile | windowed reads; 1 m tiles are 10 012 x 10 012 |
 
 Not reused: the `mdb_fwdet` dask/S3 layer, `.env` config, MDB region hard-coding.
+

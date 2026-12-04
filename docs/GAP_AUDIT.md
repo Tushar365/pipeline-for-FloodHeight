@@ -67,6 +67,23 @@ the name. Two separate problems, both now handled:
 Hickson is now inside the grid. It still validates as `outside_mask`, because **GFM is 0 %
 valid south of 46.76 N** — a product limit, not a pipeline limit. Verified per latitude band.
 
+## Central finding (2026-12)
+
+The satellite surface does **not** replace gauges on this reach. Measured:
+
+| Test | MAE |
+|---|---:|
+| Gauges alone, no satellite | 0.73 m |
+| Full pipeline | 0.76 m |
+| Satellite with a shoreline gap | **5.07 m** (worst 18.1 m) |
+
+Extent reconciliation: the earlier "2x discrepancy" against FINAL_REPORT.md was two
+different bounding boxes, not a bug. The report used a wide bbox; the pipeline uses the SAR
+corridor. Both reproduce exactly. See `VALIDATION_RESULTS.md` section 3.
+
+Consequence: this is an extent + gauge-interpolation product, not an ungauged height
+retrieval.
+
 ## Attempted this session
 
 ### Spline channel interpolation — SUCCEEDED
@@ -131,3 +148,4 @@ The 4 warnings are all expected and documented: `sar_rise` (4/6 gauges by design
 two `permanent_water_*` families (the old 40 °N tiles are still on disk alongside the new
 50 °N ones, so the glob matches both), and `gfm_flood_extent` (4 of 6 tiles are nodata
 in-reach).
+

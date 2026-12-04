@@ -68,10 +68,13 @@ scene-time NWIS 63160 converted ft → m. Spatially held-out folds; never random
 | P95 absolute error | `<= 0.50 m` | `<= 2.00 m` | derived |
 | Coverage of the σ band | 80–95 % of residuals inside `±1.96σ` | same | calibration check |
 | n | `>= 4` gauges per scene | — | 6 in-reach; `rise` loses 2 |
-| **Channel WSE, leave-one-gauge-out** | **ME <= 0.3 m, MAE <= 2.0 m** | **ME -0.05 m, MAE 1.76 m (near_crest)** | achieved, `s04_channel` |
+| **Channel WSE, leave-one-gauge-out** | ME <= 0.3 m, MAE <= 2.0 m | **ME -0.29 m, MAE 0.76 m** (spline) | achieved, `s04_channel` |
+| **Ungauged shoreline gap (spatial holdout)** | MAE <= 2.0 m would make it usable ungauged | **MAE 5.07 m, worst 18.1 m - FAILS** | `scripts/validate_spatial_holdout.py` |
 
 **Hard limits, stated up front rather than discovered later:**
 
+- **Ungauged operation is not claimed.** The spatial-holdout test (5.07 m MAE) shows the
+  surface cannot predict an unsampled shoreline. This pipeline requires gauges.
 - **Channel BED depth is not claimed.** Near-infrared lidar does not penetrate water, so the
   DEM holds the low-flow water surface in-channel. The pipeline reports *flood rise above
   baseflow*, and no target is set for depth above the bed. Bathymetry does not exist here.
@@ -101,3 +104,4 @@ outputs\runs\{run_id}\
 ```
 
 `qa\{scene}_checks.json` is the artefact to read first — it is the pipeline grading itself.
+

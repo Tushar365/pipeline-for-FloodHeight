@@ -8,66 +8,32 @@ fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
 
-Current state: extents come from GFM (2 of 6 dates), the channel water surface is
-gauge-anchored and leave-one-gauge-out validated (**MAE 0.76 m**), runs are deterministic,
-and the DEM is verified bare-earth against an independent product (median difference
-0.014 m).
+**Read [`docs/VALIDATION_RESULTS.md`](docs/VALIDATION_RESULTS.md) first.** It records the
+measurements that limit what this project may claim.
 
-**No independent height validation exists for this reach.** ICESat-2 beams do not cross it
-(nearest 214 km) and SWOT coverage is unconfirmed — see `docs/HOW_TO_GET_WATER_HEIGHT.md`
-Part 3. Every accuracy figure here is **gauge-internal**, not truth-referenced. The honest
-statement is "consistent with the gauge network to 0.76 m MAE", not "accurate to 0.76 m".
+### What this is
 
-**Read the semantics carefully.** Near-infrared lidar does not penetrate water, so the DEM
-holds the *low-flow water surface* in the channel. In-channel the pipeline therefore reports
-**flood rise above baseflow**, not depth above the bed. Bed depth is not recoverable — no
-bathymetry exists in this dataset. This is documented in `docs/DATA_DEFECTS.md` D1
-(which also retracts an earlier, incorrect diagnosis of mine).
+A flood **extent** map from Copernicus GFM, combined with a gauge-anchored water-surface
+interpolation, giving floodplain water-surface elevation to about **0.73 m** where gauges
+exist every 20-45 km.
 
-## Where this lives
+### What this is NOT
 
-```
-flood-depth-pipeline\
-├─ data\                     <- read-only input store (DEM, SAR, gauges, ...)
-│  └─ pipeline--v.1\         <- THIS repo
-└─ pipeline--v.1\            <- locked by sandbox ACL; unusable
-```
+**It is not an ungauged satellite height retrieval.** Measured three ways:
 
-> **Caveat:** the intended location `flood-depth-pipeline\pipeline--v.1\` is owned by an
-> app-container SID and denies writes (`icacls` fails too). This repo was therefore
-> initialised at `data\pipeline--v.1\`. Move it up one level when you have permission:
-> `Move-Item data\pipeline--v.1 ..\pipeline--v.1`. All paths in the config are relative,
-> so the move only requires editing `repo_root` depth in `configs\red_river_2023.toml`.
+| Test | Result |
+|---|---|
+| Gauges alone, no satellite at all | MAE **0.73 m** |
+| Full pipeline (satellite + DEM + gauges) | MAE **0.76 m** |
+| Satellite surface with a shoreline gap (spatial holdout) | MAE **5.07 m**, worst 18.1 m |
 
-## Quick start
+The satellite contributes **extent**, not height. The 0.73 m figure is the gauges doing the
+work. Where a shoreline is not sampled, the surface degrades to 6-11 m error
+(`scripts/validate_spatial_holdout.py`).
 
-```powershell
-cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
-$env:PYTHONPATH = "$PWD\src"
-#.venv is already created with numpy/scipy/rasterio/pytest
-.\venv\Scripts\python.exe -m pytest tests -q      # 30 tests
-
-# 1. Verify every declared input against its contract (rasterio needed for --grid)
-python scripts\check_inputs.py --grid
-
-# 2. Show the run plan without computing anything
-python -m flooddepth.cli plan --config configs\red_river_2023.toml
-
-# 3. End-to-end run. Full corridor is ~150 s / <2 GB.
-python -m flooddepth.cli run --config configs\red_river_2023.toml
-
-#    ...or restrict to one scene / a small AOI while developing
-python -m flooddepth.cli run --config configs\red_river_2023.toml `
-  --scenes near_crest --bbox -96.83 46.83 -96.74 46.89
-```
-
-Outputs land in `outputs\runs\{run_id}\`: `manifest.json`, `mask/`, `wse/`, `depth/`,
-`validation/`, `qa/`.
-
-> **16 GB / no GPU:** the full corridor now runs in ~150 s and under 2 GB, because FwDET
-> uses a Euclidean distance transform instead of `griddata`. No GPU is used or needed.
-> See `docs/TEST_RUN.md`.
-
+Also: **no independent height validation exists for this reach.** ICESat-2 beams miss it by
+214 km and SWOT coverage is unconfirmed. Every accuracy figure is gauge-internal, not
+truth-referenced. In-channel depth is *flood rise above baseflow*, not depth above the bed.
 ## Understand it visually
 
 Open **[`notebooks/flood_depth_explained.ipynb`](notebooks/flood_depth_explained.ipynb)**.
@@ -99,6 +65,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 | [`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md) | Every input file, contract, and current status |
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Cold-start reproduction, step by step |
 | [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Run times, memory budget, small-AOI testing |
+| [`docs/VALIDATION_RESULTS.md`](docs/VALIDATION_RESULTS.md) | **Measured limits: what the pipeline can and cannot do** |
 | [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) | **Input defects and what may/may not be claimed** |
 | [`docs/GAP_AUDIT.md`](docs/GAP_AUDIT.md) | **What is missing, what was fixed, what is deliberately not done** |
 | [`docs/HOW_TO_GET_WATER_HEIGHT.md`](docs/HOW_TO_GET_WATER_HEIGHT.md) | **Research: how to obtain flood water height from satellite, and what data exists here** |
@@ -122,3 +89,5 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 Inputs: Sentinel-1 RTC (CC-BY-4.0, via ASF), 3DEP (public domain), USGS NWIS (public domain),
 JRC Global Surface Water (non-commercial terms unclear — flagged), NLCD (public domain),
 NHD (public domain), GFM (Copernicus EMS). See `docs/DATA_REQUIREMENTS.md` for per-layer notes.
+
+
