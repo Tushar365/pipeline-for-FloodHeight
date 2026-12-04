@@ -116,7 +116,7 @@ the North is a named SWOT reach, its `Node` product gives virtual stations direc
 |---|---|---|---|
 | M1 | **Bathymetry / channel cross-sections** | In-channel depth is flood *rise above baseflow*, not depth above bed. Unfixable by code. | acquire bed geometry, or accept the limitation |
 | M2 | GFM coverage on 4 of 6 dates | Only 2023-04-26 and 2023-05-08 can run; the other 3 scenes are skipped | needs an independent extent source (M4 is closed) |
-| M3 | High-water marks | Validation ceiling stays n = 6 gauges | verified: none exist on this reach (D7) |
+| M3 | High-water marks | Validation ceiling stays n = 6 gauges | verified none exist; request path documented in `GROUND_TRUTH.md` |
 
 ### Code
 
@@ -148,6 +148,7 @@ The 4 warnings are all expected and documented: `sar_rise` (4/6 gauges by design
 two `permanent_water_*` families (the old 40 °N tiles are still on disk alongside the new
 50 °N ones, so the glob matches both), and `gfm_flood_extent` (4 of 6 tiles are nodata
 in-reach).
+
 
 
 

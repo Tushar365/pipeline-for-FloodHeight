@@ -66,6 +66,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Cold-start reproduction, step by step |
 | [`docs/TEST_RUN.md`](docs/TEST_RUN.md) | Run times, memory budget, small-AOI testing |
 | [`docs/VALIDATION_RESULTS.md`](docs/VALIDATION_RESULTS.md) | **Measured limits: what the pipeline can and cannot do** |
+| [`docs/GROUND_TRUTH.md`](docs/GROUND_TRUTH.md) | **Ground truth: what exists, what was checked, and how to request it** |
 | [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) | **Input defects and what may/may not be claimed** |
 | [`docs/GAP_AUDIT.md`](docs/GAP_AUDIT.md) | **What is missing, what was fixed, what is deliberately not done** |
 | [`docs/HOW_TO_GET_WATER_HEIGHT.md`](docs/HOW_TO_GET_WATER_HEIGHT.md) | **Research: how to obtain flood water height from satellite, and what data exists here** |
@@ -89,6 +90,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 Inputs: Sentinel-1 RTC (CC-BY-4.0, via ASF), 3DEP (public domain), USGS NWIS (public domain),
 JRC Global Surface Water (non-commercial terms unclear — flagged), NLCD (public domain),
 NHD (public domain), GFM (Copernicus EMS). See `docs/DATA_REQUIREMENTS.md` for per-layer notes.
+
 
 
 

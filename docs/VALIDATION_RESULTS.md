@@ -114,7 +114,7 @@ Both are correct. **Any quoted extent number must state its bounding box.**
 
 | Requirement | Why it matters | Status |
 |---|---|---|
-| **Surveyed high-water marks** | the only true independent check; zero exist on this reach | outstanding — request from ND SWC / USACE St. Paul |
+| **Surveyed high-water marks** | the only true independent check; zero exist on this reach | outstanding — request from ND SWC / USACE St. Paul; see `GROUND_TRUTH.md` |
 | **Calibrated hydrodynamic model** | independent estimate, different error structure | outstanding |
 | **Bathymetry / channel cross-sections** | the only route to channel bed depth | outstanding |
 | **Altimetry over the reach** | would give independent height | ❌ does not exist here — ICESat-2 misses by 214 km, SWOT unverified |
@@ -133,4 +133,5 @@ Prints per-scene mask extent, FwDET range, channel prior leave-one-out, and gaug
 comparison. The spatial-holdout test (Test C) is in this document only; it was run ad hoc
 and is not yet a script. **Known gap** — it should become
 `scripts/validate_spatial_holdout.py` so the 6–11 m result is reproducible.
+
 
