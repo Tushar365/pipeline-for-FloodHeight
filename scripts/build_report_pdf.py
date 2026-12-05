@@ -191,7 +191,7 @@ S.append(P(
 
 S.append(PageBreak())
 
-S.append(P("2. How well does it work where we can check?", h2))
+S.append(P("3. How well does it work where we can check?", h2))
 S.append(P(
  "Six USGS gauges measure water level in this reach. Their positions are a natural test: hide one "
  "gauge, predict its water level from the other five, and compare. This is the standard honest test "
@@ -209,7 +209,7 @@ S.append(P(
  "being interpolated between gauges - six measurements spread over 150 km of river. The satellite "
  "supplied the outline of the flood, not its height.", body))
 
-S.append(P("3. What happens without gauges?", h2))
+S.append(P("4. What happens without gauges?", h2))
 S.append(P(
  "The value of a satellite method is that it should work where no gauges exist. To test that, we "
  "removed an entire band of shoreline, rebuilt the water surface from the remaining shoreline "
@@ -230,7 +230,7 @@ S.append(P(
 S.append(PageBreak())
 
 # ---------------- BRAZOS ----------------
-S.append(P("4. Testing the code against known truth", h2))
+S.append(P("5. Testing the code against known truth", h2))
 S.append(P(
  "The Red River has no independent measurement of flood height for 2023 - no surveyed high-water "
  "marks, no satellite altimetry, no hydraulic model. To check whether our <i>code</i> is at least "
@@ -244,7 +244,7 @@ S.append(P(
  "On identical inputs, the published FwDET v2.0 product scores <b>0.38 m mean absolute error</b> and "
  "<b>0.68 m RMSE</b> against the model. That RMSE reproduces the figure printed in the original "
  "paper exactly, which confirms the benchmark is genuine and our comparison is fair.", body))
-S.append(P("5. Does our code match the published algorithm?", h2))
+S.append(P("6. Does our code match the published algorithm?", h2))
 S.append(table([
     ["Version tested", "Cells", "Mean abs error", "RMSE", "Bias"],
     ["Published FwDET v2.0 raster", "484,384", "0.382 m", "0.680 m", "-0.314 m"],
@@ -271,7 +271,7 @@ S.append(P(
 S.append(PageBreak())
 
 # ---------------- LIMITS ----------------
-S.append(P("6. What this work does not establish", h2))
+S.append(P("7. What this work does not establish", h2))
 S.append(table([
     ["Limitation", "Evidence"],
     ["No independent truth for the Red River 2023 flood",
@@ -290,7 +290,7 @@ S.append(P(
  "water surface was correct in absolute terms, because no independent measurement exists to check "
  "it against.", body))
 
-S.append(P("7. Conclusion", h2))
+S.append(P("8. Conclusion", h2))
 S.append(P(
  "We built a working pipeline and verified its algorithm against published ground truth. On a "
  "benchmark with a known answer, our code reproduces the reference algorithm to within a "
@@ -305,6 +305,93 @@ S.append(P(
  "event. A request has been made to the North Dakota Department of Water Resources and the US Army "
  "Corps of Engineers for surveyed high-water marks or channel sections. Until such data arrives, "
  "the honest claim is a verified method and a measured limitation - not an accuracy figure.", body))
+
+S.append(PageBreak())
+
+# ---------------- DATA AND SOURCES ----------------
+S.append(P("9. Data used", h2))
+S.append(P(
+ "Every input below is openly available. File counts and sizes were counted on disk for this "
+ "report, not quoted from a manifest.", body))
+S.append(table([
+    ["Dataset", "Source and access", "Used for", "Volume on disk"],
+    ["Sentinel-1 RTC radar imagery, 5 dates",
+     "Alaska Satellite Facility DAAC, asf.alaska.edu",
+     "Reference scenes; 7 corridor tiles per date per polarisation",
+     "70 tiles, 725 MB"],
+    ["Sentinel-1 RTC, Hickson-Fargo segment",
+     "Alaska Satellite Facility DAAC",
+     "Southern segment, so Hickson falls inside the grid",
+     "10 tiles, 23 MB"],
+    ["USGS 3DEP 10 m elevation",
+     "USGS 3D Elevation Program, elevation.nationalmap.gov",
+     "Ground height for the whole reach",
+     "1 file, 286 MB"],
+    ["USGS 3DEP 1 m elevation",
+     "USGS 3D Elevation Program (MN RedRiver D23 / ND D22 projects)",
+     "Independent check that the 10 m product is bare earth",
+     "27 tiles, 4.4 GB"],
+    ["GFM flood extent, 6 dates",
+     "Copernicus Emergency Management Service Global Flood Monitoring, via EODC STAC",
+     "Flood outline - the only extent source that works on this reach",
+     "6 tiles, 1.1 MB"],
+    ["JRC Global Surface Water",
+     "EC Joint Research Centre, 2021 release, 50N tiles",
+     "Removing permanent river and lake water from the flood outline",
+     "2 tiles, 98 MB"],
+    ["NLCD 2021 land cover",
+     "Multi-Resolution Land Characteristics Consortium, mrlc.gov",
+     "Removing open water from the flood outline",
+     "1 file, 25 MB"],
+    ["USGS NWIS gauge records",
+     "USGS National Water Information System, parameter 63160",
+     "Six river gauges used to test the water surface",
+     "11 files, 18 MB"],
+    ["NHD river centreline",
+     "USGS National Hydrography Dataset",
+     "River path for the channel comparison",
+     "1 file, 1.1 MB"],
+    ["Brazos 2016 benchmark",
+     "Peter et al. 2020 archive, doi 10.7910/DVN/JQ4BCN",
+     "Ground truth for testing the algorithm against an iRIC model",
+     "3 rasters, 21 MB"],
+], [38*mm, 52*mm, 55*mm, 25*mm]))
+S.append(P("Table 4. Input datasets. All are public domain or open licence.", cap))
+
+S.append(P("Papers used", h2))
+S.append(P(
+ "<b>Cohen, S., Raney, A., Munasinghe, D., Loftis, J.D., Molthan, A., Bell, J., Rogers, L., "
+ "Galantowicz, J., Brakenridge, G.R., Kettner, A.J., Huang, Y.-F., and Tsang, Y.-P. (2019).</b> "
+ "The Floodwater Depth Estimation Tool (FwDET v2.0) for improved remote sensing analysis of "
+ "coastal flooding. <i>Natural Hazards and Earth System Sciences</i>, 19, 2053-2065. "
+ "doi:10.5194/nhess-19-2053-2019.", body))
+S.append(P(
+ "This is the method we implement. It defines how a flood outline plus an elevation model "
+ "becomes a water-surface height, and it supplies the two protections we added: a cost-raster "
+ "barrier so elevations do not leak across a river, and a filter that removes water bodies "
+ "with no valid ground beneath them.", body))
+S.append(Spacer(1, 4))
+S.append(P(
+ "<b>Peter, B.G., Cohen, S., Lucey, R., Munasinghe, D., Raney, A., and Brakenridge, G.R. (2020).</b> "
+ "Google Earth Engine Implementation of the Floodwater Depth Estimation Tool (FwDET-GEE) for "
+ "Rapid and Large Scale Flood Analysis. <i>IEEE Geoscience and Remote Sensing Letters</i>. "
+ "doi:10.1109/LGRS.2020.3031190. Archive: doi:10.7910/DVN/JQ4BCN.", body))
+S.append(P(
+ "This supplied the Brazos River 2016 benchmark we used to test our code: the flood outline, "
+ "the published FwDET output, and the iRIC hydrodynamic model treated as ground truth. It also "
+ "documents the DEM options and outlier filtering used to produce the published raster, which "
+ "explains why we could not reproduce its headline accuracy on our own elevation data.", body))
+S.append(Spacer(1, 4))
+S.append(P(
+ "<b>Travert, J.-P., Goeury, C., Boyaval, S., Bacchi, V., and Zaoui, F. (2026).</b> Evaluating "
+ "the effects of preprocessing, method selection, and hyperparameter tuning on SAR-based flood "
+ "mapping and water depth estimation. <i>Natural Hazards and Earth System Sciences</i>, 26, "
+ "2387-2413. doi:10.5194/nhess-26-2387-2026.", body))
+S.append(P(
+ "This review of 26 preprocessing by 48 mapping by 19 depth configurations shaped our approach. "
+ "Its central finding - that the flood outline dominates the final error, far more than the depth "
+ "method - is exactly what our own measurements reproduce: the outline is good, and the surface "
+ "carried from it is the weak point.", body))
 
 S.append(Spacer(1, 10))
 S.append(P("Appendix - how each number was produced", h2))
