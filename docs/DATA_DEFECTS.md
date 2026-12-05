@@ -143,17 +143,18 @@ anisotropic), with bounds lon −96.862..−96.718. `rtc20m/seg2` is EPSG:32614 
 
 ---
 
-## D5 — `permanent_water/` tiles are the wrong latitude
+## D5 — RESOLVED: `permanent_water/` had the wrong latitude
 
-`occurrence_100W_40Nv1_4_2021.tif` and `seasonality_..._40N...` are EPSG:4326 with bounds
-−100..−90, **30..40 °N**. The reach is 46.6–48.25 °N. Overlap with the AOI is **0.0 %**.
+`occurrence_100W_40Nv1_4_2021.tif` and `seasonality_..._40N...` were EPSG:4326 with bounds
+−100..−90, **30..40 °N**. The reach is 46.6–48.25 °N, so overlap with the AOI was **0.0 %**.
 
-**Guard.** `permanent_water_*` FAILS the AOI-coverage check and is downgraded to WARN
-because the spec is `optional`. `[permanent_water].enabled = false`.
+**Resolution.** The correct `50N` tiles were fetched (72.2 + 30.6 MB) and verified at **100 %**
+AOI overlap, 0–100 occurrence and 0–12 seasonality. The registry specs are pinned to
+`*_50N*`, both are now `required` and **PASS**, and `[permanent_water].enabled = true`.
+Measured effect on the 2023-04-26 scene: 3.0 % of flood pixels removed as permanent water,
+a further 1.2 % as non-floodable land cover.
 
-**Fix.** Download the 50 °N tile (JRC GSW product naming: `..._100W_50Nv1_4_2021.tif`).
-
----
+The 40 °N tiles were deleted in the Phase 2 cleanup. See `REPRODUCIBILITY.md` §3.
 
 ## D6 — `rise` scene has no data at Grand Forks or Oslo
 

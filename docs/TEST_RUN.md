@@ -1,6 +1,6 @@
 # Run times and memory
 
-**The full corridor now runs.** Measured on this laptop (16 GB RAM, no GPU), all 5 scenes:
+**The full corridor now runs.** The run *attempts* 5 scenes and **produces 2**: `near_crest` and `falling_limb`. The other three skip because GFM has no in-reach coverage on those dates. Timings below are for the attempt.
 
 | Stage | Time | Notes |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | s01 mask | 2.6 s | |
 | s03 component filter | 1.8 s | vectorised (was >300 s) |
 | s03 FwDET (EDT) | 8.5 s | |
-| **5 scenes, end to end** | **135 s** | measured after the seg1 grid extension |
+| **5 scenes attempted, 2 produced** | **135 s** | measured after the seg1 grid extension |
 | Peak RSS | < 2 GB | no tiling needed |
 
 ## What made it fit
@@ -50,11 +50,12 @@ windows of ~5 Mpx, >= 10 px overlap, mosaic the depth rasters.
 
 | Check | Result |
 |---|---|
-| Runtime, 5 scenes | 135 s |
+| Runtime, 5 scenes attempted | 135 s |
 | Deterministic | yes (identical SHA-256 across runs) |
 | Depth non-negative | pass |
 | Fill leakage | none |
 | Grid conformance | pass (every output 2455 x 8522, EPSG:32614) |
 | Gauge agreement | **fails** — see `docs/DATA_DEFECTS.md` D1/D3 |
+
 
 
