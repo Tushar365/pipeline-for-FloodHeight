@@ -52,7 +52,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib pytest ipykernel
 
 # make the package importable from it
-.\venv\Scripts\python.exe scripts\repair_env.py
+.\.venv\Scripts\python.exe scripts\repair_env.py
 ```
 
 ## Documentation
@@ -90,6 +90,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 Inputs: Sentinel-1 RTC (CC-BY-4.0, via ASF), 3DEP (public domain), USGS NWIS (public domain),
 JRC Global Surface Water (non-commercial terms unclear — flagged), NLCD (public domain),
 NHD (public domain), GFM (Copernicus EMS). See `docs/DATA_REQUIREMENTS.md` for per-layer notes.
+
 
 
 

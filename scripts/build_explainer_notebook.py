@@ -33,11 +33,11 @@ def main() -> int:
 
     run_dir = REPO / args.cwd if args.cwd else REPO
     os.chdir(run_dir)
-    # remove only this repo's src from sys.path, keep site-packages
-    sys.path = [p for p in sys.path
-                if not (p.lower().endswith("src") and "pipeline--v.1" in p.lower())]
+# Do NOT strip src from sys.path. The venv provides flooddepth via
+    # .venv/Lib/site-packages/flooddepth.pth, and an earlier version of this script
+    # stripped exactly that, producing a misleading "No module named 'flooddepth'".
 
-    nb = nbformat.read(str(REPO / "notebooks/explain_pipeline.ipynb"), as_version=4)
+    nb = nbformat.read(str(REPO / "notebooks/flood_depth_explained.ipynb"), as_version=4)
     FIGDIR.mkdir(parents=True, exist_ok=True)
     ns: dict = {"__name__": "__main__"}
     fig_n = ok = fail = 0
@@ -77,3 +77,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+

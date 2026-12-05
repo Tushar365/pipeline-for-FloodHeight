@@ -28,6 +28,10 @@ def sample_raster_at(array: np.ndarray, grid, lat: float, lon: float,
     xs, ys = warp_transform("EPSG:4326", grid.crs, [lon], [lat])
     col = int((xs[0] - grid.left) / grid.res)
     row = int((grid.top - ys[0]) / grid.res)
+    # Reject out-of-grid points instead of clamping to the edge. Clamping let a point
+    # 1.3 degrees outside the grid return a plausible value (audit finding #7).
+    if not (0 <= row < grid.height and 0 <= col < grid.width):
+        return float("nan")
     r0, r1 = max(0, row - window), min(grid.height, row + window + 1)
     c0, c1 = max(0, col - window), min(grid.width, col + window + 1)
     patch = array[r0:r1, c0:c1]

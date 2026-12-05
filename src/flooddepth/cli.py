@@ -160,6 +160,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     scenes = [s for s in cfg["scenes"]
               if scene_filter is None or s["name"] in scene_filter]
 
+    if not scenes:
+        available = ", ".join(s["name"] for s in cfg["scenes"])
+        raise SystemExit(
+            f"--scenes {args.scenes!r} matched no configured scene.\\n"
+            f"  available: {available}")
+    if scene_filter and len(scenes) != len(scene_filter):
+        matched = {s["name"] for s in scenes}
+        missing = sorted(scene_filter - matched)
+        raise SystemExit(f"--scenes matched {len(scenes)} of {len(scene_filter)}; "
+                         f"unknown: {missing}")
+
     for scene_cfg in scenes:
         name = scene_cfg["name"]
         print(f"\n[{name}] {scene_cfg['utc']}")
@@ -364,15 +375,20 @@ def cmd_run(args: argparse.Namespace) -> int:
             "gauge_mae": val.get("mae"), "gauge_rmse": val.get("rmse"),
         })
 
+    # Write the JSON artefacts FIRST, then hash the directory, so manifest.json and
+    # summary.json get correct hashes. Hashing before writing them hashed the previous
+    # run's files (audit finding #9).
+    write_json(run_dir / "validation" / "summary.json", summary)
+
     outputs = [{"path": str(p.relative_to(run_dir)), "sha256": sha256_file(p)}
-               for p in sorted(run_dir.rglob("*")) if p.is_file()]
+               for p in sorted(run_dir.rglob("*"))
+               if p.is_file() and p.name != "manifest.json"]
     manifest = build_manifest(
         run_id=cfg["run"]["run_id"], config_path=cfg_path,
         code_version=cfg["run"]["code_version"],
         inputs=inputs, outputs=outputs, stage_stats=stage_stats,
     )
     write_json(run_dir / "manifest.json", manifest)
-    write_json(run_dir / "validation" / "summary.json", summary)
 
     print(f"\nwrote {run_dir}")
     print(f"manifest: {run_dir / 'manifest.json'}")

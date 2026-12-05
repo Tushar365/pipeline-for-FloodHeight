@@ -234,9 +234,11 @@ def build_cost_barrier(mask: np.ndarray, permanent_water: np.ndarray | None,
 
     barrier = np.zeros(mask.shape, dtype=bool)
     if permanent_water is not None:
-        pw = permanent_water & np.isfinite(permanent_water) if permanent_water.dtype == "float32" \
-            else permanent_water
-        pw = np.asarray(pw, dtype=bool)
+        # Accept either a boolean mask or a float raster (e.g. JRC occurrence %).
+        # The old branch mixed float32 with bool and raised TypeError on that input.
+        pw = np.asarray(permanent_water)
+        if pw.dtype != bool:
+            pw = np.isfinite(pw) & (pw > 0)
         if pw.any():
             barrier |= ndimage.binary_dilation(pw, np.ones((3, 3), dtype=bool))
     if slope_deg is not None:

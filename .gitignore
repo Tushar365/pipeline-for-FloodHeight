@@ -18,3 +18,8 @@ cookies.txt
 # jupyter runtime dirs
 .jupyter/
 .ipynb_checkpoints/
+
+# session artefacts
+.dsh/
+pytest-cache-files-*/
+

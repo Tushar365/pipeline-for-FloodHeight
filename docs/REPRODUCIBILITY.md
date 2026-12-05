@@ -83,11 +83,11 @@ cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
 $env:PYTHONPATH = "$PWD\src"
 
 # verify the required set is intact
-.\venv\Scripts\python.exe scripts\check_inputs.py --grid     # expect 16 pass / 2 warn / 0 fail
-.\venv\Scripts\python.exe -m pytest tests -q                 # expect 30 pass
+.\.venv\Scripts\python.exe scripts\check_inputs.py --grid     # expect 16 pass / 2 warn / 0 fail
+.\.venv\Scripts\python.exe -m pytest tests -q                 # expect 30 pass
 
 # reproduce
-.\venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml
+.\.venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml
 ```
 
 Outputs land in `outputs\runs\rr2023_v1\` with a `manifest.json` recording every input's
@@ -114,3 +114,4 @@ SHA-256, the config hash and package versions. Two runs produce bit-identical de
 2. **In-channel depth is flood rise above baseflow, not depth above the bed.** Near-infrared
    lidar does not penetrate water, so the DEM holds the low-flow surface inside the channel.
    Bathymetry does not exist in this dataset.
+

@@ -52,7 +52,7 @@ Do not quote the values. Do not add spaces around `=`.
 ```powershell
 cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
 $env:PYTHONPATH = "$PWD\src"
-.\venv\Scripts\python.exe scripts\fetch_altimetry.py --check
+.\.venv\Scripts\python.exe scripts\fetch_altimetry.py --check
 ```
 
 Expected on success:
@@ -67,10 +67,10 @@ Exit code 0 on success, 1 on failure — safe for scripting.
 
 ```powershell
 # see what exists over the reach, no credentials needed
-.\venv\Scripts\python.exe scripts\fetch_altimetry.py --list
+.\.venv\Scripts\python.exe scripts\fetch_altimetry.py --list
 
 # fetch the granules (defaults to 4 per collection)
-.\venv\Scripts\python.exe scripts\fetch_altimetry.py --atl13 --swot
+.\.venv\Scripts\python.exe scripts\fetch_altimetry.py --atl13 --swot
 ```
 
 Files land in `data\altimetry\atl13\` and `data\altimetry\swot\` by default; override with
@@ -79,8 +79,8 @@ Files land in `data\altimetry\atl13\` and `data\altimetry\swot\` by default; ove
 ## 5. Validate the water surface
 
 ```powershell
-.\venv\Scripts\python.exe -m pip install h5py      # or: uv pip install h5py
-.\venv\Scripts\python.exe scripts\validate_against_altimetry.py `
+.\.venv\Scripts\python.exe -m pip install h5py      # or: uv pip install h5py
+.\.venv\Scripts\python.exe scripts\validate_against_altimetry.py `
     --atl13 ..\altimetry\atl13\ATL13_20230414*.h5 ..\altimetry\atl13\ATL13_20230506*.h5
 ```
 

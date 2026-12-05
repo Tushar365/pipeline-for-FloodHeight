@@ -21,7 +21,7 @@ named **`Flooddepth (.venv)`**.
 3. Choose **Flooddepth (.venv)**
 
 If it is not listed: **Ctrl+Shift+P** → *Python: Select Interpreter* →
-`.\venv\Scripts\python.exe`, then reopen the notebook.
+`.\.venv\Scripts\python.exe`, then reopen the notebook.
 
 ### JupyterLab / Notebook
 
@@ -68,7 +68,7 @@ The notebook can be executed headless, which is how it was tested:
 
 ```powershell
 cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
-.\venv\Scripts\python.exe scripts\build_explainer_notebook.py
+.\.venv\Scripts\python.exe scripts\build_explainer_notebook.py
 ```
 
 Expected: `9 cells ok, 0 failed, 7 figures`. It also accepts `--cwd notebooks` to prove the
@@ -79,7 +79,7 @@ notebook works no matter which folder you launch it from.
 If anything about the environment is wrong, run this from the repo root:
 
 ```powershell
-.\venv\Scripts\python.exe scripts\repair_env.py
+.\.venv\Scripts\python.exe scripts\repair_env.py
 ```
 
 It makes `import flooddepth` work in the venv (via a `.pth` file), re-registers the

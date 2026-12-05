@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +18,24 @@ import numpy as np
 from flooddepth.sources.base import AdapterError, sha256
 
 UNIT_FACTOR_FT_TO_M = 0.3048
+
+
+# NWIS RDB timestamps are LOCAL time, with a tz_cd column (CDT/CST/EDT/EST/...).
+# Treating them as UTC shifted every lookup by 5-6 hours. Measured impact at Fargo on
+# the 2023-04-26 crest: +0.06 m. Systematic, and larger on a rising limb.
+_TZ_OFFSET_HOURS = {
+    "CDT": -5, "CST": -6, "EDT": -4, "EST": -5,
+    "MDT": -6, "MST": -7, "PDT": -7, "PST": -8,
+    "UTC": 0, "GMT": 0,
+}
+
+
+def _local_to_utc(stamp: str, tzname: str) -> datetime:
+    """Convert an NWIS local timestamp to a naive UTC datetime."""
+    dt = datetime.strptime(stamp, "%Y-%m-%d %H:%M")
+    offset = _TZ_OFFSET_HOURS.get((tzname or "").strip().upper())
+    return dt - timedelta(hours=offset) if offset is not None else dt
+
 
 
 def _split_row(line: str) -> list[str]:
@@ -77,6 +95,7 @@ class GaugeAdapter:
         if value_col is None:
             raise AdapterError(f"{path.name}: no 63160 column")
         dt_col = cols.index("datetime") if "datetime" in cols else 2
+        tz_col = cols.index("tz_cd") if "tz_cd" in cols else None
 
         times, vals = [], []
         for ln in lines[header_idx + 2:]:
@@ -93,9 +112,9 @@ class GaugeAdapter:
                 continue
             if not np.isfinite(v):
                 continue
-            times.append(np.datetime64(
-                datetime.strptime(stamp, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
-                .replace(tzinfo=None), "ns"))
+            tzname = (parts[tz_col]
+                      if tz_col is not None and tz_col < len(parts) else "")
+            times.append(np.datetime64(_local_to_utc(stamp, tzname), "ns"))
             vals.append(v)
 
         if len(vals) < 10:
