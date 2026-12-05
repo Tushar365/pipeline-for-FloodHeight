@@ -34,6 +34,16 @@ Each gate maps to an assertion in `scripts\check_inputs.py`.
 
 ## Tier 2 — mechanical correctness of the output
 
+> **Implemented and enforced (2026-12).** `src/flooddepth/qa.py` computes every gate below
+> from data; `qa/{scene}_checks.json` and `qa/run_checks.json` record pass/fail/skip with a
+> detail string, and **a failing gate makes `run` exit nonzero**. Gates that cannot be
+> evaluated report `SKIP`, never `PASS`.
+>
+> Currently implemented: 2.1 grid conformance, 2.2 non-negative, 2.3 support, 2.4 fill
+> leakage, 2.5 max depth, 2.6 component sanity, 2.7 gauge MAE (SKIPs below 3 comparable
+> gauges), 2.12 run-level grid consistency. **2.8 / 2.9 / 2.10 are not yet implemented** and
+> are marked below.
+
 Gates on the produced rasters. Any failure is a bug, not an accuracy shortfall.
 
 | # | Gate | Pass condition |
@@ -45,9 +55,9 @@ Gates on the produced rasters. Any failure is a bug, not an accuracy shortfall.
 | 2.5 | Plausible range | `max(D) <= 15 m` on this reach; values above are flagged and counted |
 | 2.6 | Estuary/edge filter | 0 connected components of `M` touching only the grid edge with no DEM-valid boundary |
 | 2.7 | Gauge WSE agreement | `median(abs(W_gauge - median(W in 3x3 around gauge)))` <= 0.5 m |
-| 2.8 | Temporal monotonicity | flooded area: `near_crest > falling_limb` (662.8 km² → 225.7 km² in GFM) |
-| 2.9 | Extent agreement | IoU(depth>0, GFM flood class 1–3) >= 0.60 **if the mask is independent of GFM**. Trivially satisfied when GFM *is* the mask source, so it is reported as `not_applicable` in that case. |
-| 2.10 | Determinism | two runs with the same config + inputs produce bit-identical depth rasters |
+| 2.8 | Temporal monotonicity  **NOT IMPLEMENTED** — needs cross-scene extent comparison at run level. | flooded area: `near_crest > falling_limb` (662.8 km² → 225.7 km² in GFM) |
+| 2.9 | Extent agreement  **NOT IMPLEMENTED** — SKIPs by design when GFM is the mask source. | IoU(depth>0, GFM flood class 1–3) >= 0.60 **if the mask is independent of GFM**. Trivially satisfied when GFM *is* the mask source, so it is reported as `not_applicable` in that case. |
+| 2.10 | Determinism  **NOT IMPLEMENTED** — determinism is verified manually, not by the run. | two runs with the same config + inputs produce bit-identical depth rasters |
 | 2.11 | Reproducibility | `manifest.json` records config hash, code version, package versions, all input sha256, all output sha256 |
 
 Gate 2.7 is the one that catches the whole class of errors this project has already hit: wrong

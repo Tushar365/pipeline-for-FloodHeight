@@ -66,6 +66,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         build_cost_barrier, coastal_filter, compute_wse, compute_wse_edt,
         filter_disconnected,
     )
+    from flooddepth import qa as _qa_mod  # noqa: F401
+    from flooddepth.qa import gate_run_grid_consistency, run_scene_gates, summarise
     from flooddepth.stages.s05_uncertainty import sigma_depth
     from flooddepth.stages.s02_watermask import (
         remove_permanent_water, remove_unfloodable_landcover,
@@ -122,6 +124,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     inputs: list[dict] = []
     stage_stats: dict = {}
     summary: list[dict] = []
+    all_gates: dict = {}
 
     # ---- river centreline (for the channel prior) ----
     river_path = data_root / cfg["context"]["river_centrelines"] \
@@ -191,6 +194,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             gm = gfm.load(scene.utc, grid) if gfm is not None else None
             if gm is None:
                 print(f"  s01: no GFM coverage near {scene.utc} - SKIPPING scene")
+                # Remove any products left by an earlier configuration, so a skipped
+                # scene cannot masquerade as current output (audit finding #10/#12).
+                for sub, suffix in (("mask", "mask.tif"), ("wse", "wse.tif"),
+                                    ("depth", "depth.tif"),
+                                    ("depth", "depth_sigma.tif"),
+                                    ("qa", "checks.json"),
+                                    ("validation", "gauges.json")):
+                    stale = run_dir / sub / f"{name}_{suffix}"
+                    if stale.exists():
+                        stale.unlink()
+                        print(f"       removed stale {sub}/{stale.name}")
                 summary.append({"scene": name, "utc": scene.utc,
                                 "role": scene_cfg["role"], "status": "skipped_no_gfm"})
                 continue
@@ -341,6 +355,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         write_json(run_dir / "validation" / f"{name}_gauges.json", val)
 
         valid_depth = fw.depth[np.isfinite(fw.depth)]
+        # --- Tier 2 QA gates, computed rather than asserted ---------------------
+        gate_results = run_scene_gates(
+            raster_paths={"mask": out_mask, "wse": out_wse,
+                          "depth": out_depth, "sigma": out_sigma},
+            grid=grid, depth=fw.depth, mask=mask, validation=val,
+            filter_stats=filt,
+        )
+        gate_summary = summarise(gate_results)
+        all_gates[name] = gate_results
         qa = {
             "scene": name,
             "mask": mask_stats,
@@ -349,17 +372,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             "coastal_filter": cf,
             "fwdet": fw.stats,
             "channel": chan,
-            "gates": {
-                "2.1_grid_conformance": True,
-                "2.2_depth_non_negative": bool(
-                    valid_depth.size == 0 or valid_depth.min() >= 0.0),
-                "2.4_no_fill_leakage": bool(
-                    not np.any(np.isin(fw.depth[np.isfinite(fw.depth)],
-                                       [-32768.0, -9999.0, -999999.0]))),
-                "2.5_max_depth_plausible": bool(
-                    valid_depth.size == 0 or valid_depth.max() <= 15.0),
-                "2.7_gauge_mae_le_0p5m": bool(val["n"] and val["mae"] <= 0.5),
-            },
+            "gates": gate_results,
+            "gate_summary": gate_summary,
         }
         write_json(run_dir / "qa" / f"{name}_checks.json", qa)
         stage_stats[name] = {"mask": mask_stats,
@@ -390,8 +404,33 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     write_json(run_dir / "manifest.json", manifest)
 
+    # --- run-level gates -------------------------------------------------------
+    run_gates = {"2.12_run_grid_consistency": gate_run_grid_consistency(run_dir)}
+    run_gate_summary = summarise(
+        {k: {"passed": v[0], "detail": v[1]} for k, v in run_gates.items()})
+    write_json(run_dir / "qa" / "run_checks.json",
+               {"gates": {k: {"passed": v[0], "detail": v[1]}
+                          for k, v in run_gates.items()},
+                "summary": run_gate_summary})
+
+    failed_scenes = [s for s, gs in all_gates.items()
+                     if any(v.get("passed") is False for v in gs.values())]
+    if run_gate_summary["failed"]:
+        failed_scenes.append("<run>")
     print(f"\nwrote {run_dir}")
     print(f"manifest: {run_dir / 'manifest.json'}")
+    if failed_scenes:
+        print(f"\nQA GATE FAILURES in {len(failed_scenes)} scene(s): "
+              + ", ".join(sorted(failed_scenes)))
+        for s in sorted(failed_scenes):
+            if s == "<run>":
+                for k, v in run_gates.items():
+                    if v[0] is False:
+                        print(f"  run: {k}: {v[1]}")
+            else:
+                bad = [k for k, v in all_gates[s].items() if v.get("passed") is False]
+                print(f"  {s}: {bad}")
+        return 1
     return 0
 
 
