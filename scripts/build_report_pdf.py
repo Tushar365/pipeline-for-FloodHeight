@@ -55,22 +55,31 @@ def fig(name, width, caption):
     return [Image(path, width=width, height=width*h/w), P(caption, cap)]
 
 
+CELL = ParagraphStyle("cell", fontName="Helvetica", fontSize=8.2, leading=10.4,
+                      textColor=colors.HexColor("#1a202c"))
+CELL_H = ParagraphStyle("cellh", fontName="Helvetica-Bold", fontSize=8.2, leading=10.4,
+                        textColor=colors.white)
+
+
 def table(data, widths, header=True):
-    t = Table(data, colWidths=widths, hAlign="LEFT")
+    """Table with wrapping cells. ReportLab does not wrap raw strings in a Table,
+    which is what overflowed the column on page 7."""
+    rows = []
+    for ri, row in enumerate(data):
+        rows.append([Paragraph(str(c), CELL_H if (ri == 0 and header) else CELL)
+                     for c in row])
+    t = Table(rows, colWidths=widths, hAlign="LEFT",
+              repeatRows=1 if header else 0)
     style = [
-        ("FONT", (0,0), (-1,-1), "Helvetica", 8.4),
-        ("TEXTCOLOR", (0,0), (-1,-1), colors.HexColor("#1a202c")),
-        ("ALIGN", (1,0), (-1,-1), "RIGHT"),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("GRID", (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e0")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e0")),
     ]
     if header:
-        style += [("BACKGROUND", (0,0), (-1,0), NAVY),
-                  ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-                  ("FONT", (0,0), (-1,0), "Helvetica-Bold", 8.4)]
+        style.append(("BACKGROUND", (0, 0), (-1, 0), NAVY))
     t.setStyle(TableStyle(style))
     return t
 
@@ -82,14 +91,14 @@ def on_page(canv, doc):
     canv.line(ML, MB+4*mm, PW-MR, MB+4*mm)
     canv.setFont("Helvetica", 7.2)
     canv.setFillColor(GREY)
-    canv.drawString(ML, MB, "Red River of the North — flood height from satellite imagery")
+    canv.drawString(ML, MB, "Red River of the North - flood height from satellite imagery")
     canv.drawRightString(PW-MR, MB, "page %d" % doc.page)
     canv.restoreState()
 
 
 doc = BaseDocTemplate(OUT, pagesize=A4,
                       leftMargin=ML, rightMargin=MR, topMargin=MT, bottomMargin=MB,
-                      title="Flood Height from Satellite Imagery — Red River of the North 2023",
+                      title="Flood Height from Satellite Imagery - Red River of the North 2023",
                       author="Independent research")
 frame = Frame(ML, MB+6*mm, PW-ML-MR, PH-MT-MB-6*mm, id="n")
 doc.addPageTemplates([PageTemplate(id="all", frames=[frame], onPage=on_page)])
@@ -109,17 +118,17 @@ S.append(P(
 S.append(P(
  "We applied this to the Red River flood of April 2023, and also tested the same code against a "
  "published benchmark where the true answer is known. The short version: <b>the method works, but "
- "on this river the satellite does not supply the height — the river gauges do.</b>", body))
+ "on this river the satellite does not supply the height - the river gauges do.</b>", body))
 S.append(Spacer(1, 4))
 
 S.append(P("What we found", h2))
 S.append(table([
     ["Question", "Answer"],
-    ["Does the pipeline run and produce maps?", "Yes — full reach, 20.9 million pixels, 135 s"],
+    ["Does the pipeline run and produce maps?", "Yes - full reach, 20.9 million pixels, 135 s"],
     ["How well does the water surface match the gauges?", "0.73 m mean error (6 gauges, held out one at a time)"],
-    ["Does it work where there are no gauges?", "No — error rises to 5.07 m over a gap"],
-    ["Is our code correct?", "Yes — matches the published algorithm to 0.01 m on the Brazos benchmark"],
-    ["Is there true ground truth for this flood?", "No — none exists in public data for this reach"],
+    ["Does it work where there are no gauges?", "No - error rises to 5.07 m over a gap"],
+    ["Is our code correct?", "Yes - matches the published algorithm to 0.01 m on the Brazos benchmark"],
+    ["Is there true ground truth for this flood?", "No - none exists in public data for this reach"],
 ], [80*mm, 90*mm]))
 S.append(P("Table 1. Summary. Each number is re-measured in this report; sources in the Appendix.", cap))
 
@@ -131,11 +140,11 @@ S.append(P(
  "The idea needs only two inputs: a map of where the water was, and a map of ground height. "
  "The satellite-era flood map comes from the Copernicus Global Flood Monitoring service, which "
  "uses radar and works through cloud and at night. Ground height comes from a USGS elevation "
- "model at 10 m resolution. The four steps are shown below on a 19 × 34 km window near Fargo.", body))
+ "model at 10 m resolution. The four steps are shown below on a 19 x 34 km window near Fargo.", body))
 S.extend(fig("fig1_pipeline.png", 170*mm,
     "Figure 1. The four stages. Blue is water detected by satellite; brown is ground height; the "
     "smooth coloured panel is the estimated water surface; the last panel is depth, obtained by "
-    "subtracting ground from surface. Note the water surface varies far less than the ground — "
+    "subtracting ground from surface. Note the water surface varies far less than the ground - "
     "water finds its level, which is why this method works at all."))
 S.append(P(
  "<b>Step 3 is the key one.</b> We walk around the border of the flooded area and read the ground "
@@ -144,7 +153,7 @@ S.append(P(
  "compared with the terrain under it.", body))
 S.append(P(
  "Depths on the floodplain then follow by subtraction. Inside the river channel the result means "
- "something different — the elevation model was made with near-infrared lasers that do not pass "
+ "something different - the elevation model was made with near-infrared lasers that do not pass "
  "through water, so it recorded the river's <i>low-flow surface</i> rather than its bed. There, "
  "the number means <i>how far the river rose above its normal level</i>, not how deep the river "
  "was.", body))
@@ -152,32 +161,62 @@ S.append(P(
 S.append(PageBreak())
 
 # ---------------- RESULTS: gauges ----------------
+S.append(P("2. What the output actually looks like", h2))
+S.append(P(
+ "Before scoring the method, here is the real product. The four panels below are actual "
+ "pipeline output for 26 April 2023, at four locations along the river, not illustrations. "
+ "Left in each pair is the estimated water surface height above sea level; right is the "
+ "resulting flood depth after the ground is subtracted. Both are 20 m pixels, printed at "
+ "screen resolution.", body))
+
+for fig_no, slug, label, stats in [
+    ("2a", "northern_reach", "Northern reach, near Oslo",
+     "75.7 km2 flooded, maximum depth 5.3 m"),
+    ("2b", "grand_forks_area", "Grand Forks area",
+     "172.0 km2 flooded, maximum depth 6.0 m"),
+    ("2c", "central_reach", "Central reach",
+     "66.7 km2 flooded, maximum depth 9.7 m"),
+    ("2d", "fargo_area", "Fargo area",
+     "76.1 km2 flooded, maximum depth 6.0 m"),
+]:
+    S.extend(fig("real_" + slug + ".png", 168*mm,
+                 "Figure " + fig_no + ". " + label + " - " + stats + "."))
+
+S.append(P(
+ "The white and black outlines mark the satellite-detected flood edge. Two things are worth "
+ "noticing. First, the water surface on the left is smooth and changes slowly, while the "
+ "depth on the right varies sharply - because the ground beneath it does. Second, the deepest "
+ "water appears where the terrain is lowest, which is the physical behaviour we would expect "
+ "from a working method.", body))
+
+S.append(PageBreak())
+
 S.append(P("2. How well does it work where we can check?", h2))
 S.append(P(
  "Six USGS gauges measure water level in this reach. Their positions are a natural test: hide one "
  "gauge, predict its water level from the other five, and compare. This is the standard honest test "
  "because no gauge is ever used to predict itself.", body))
 S.extend(fig("fig2_gauges.png", 165*mm,
-    "Figure 2. Left: the measured water-surface profile along the river, which falls from Fargo "
+    "Figure 3. Left: the measured water-surface profile along the river, which falls from Fargo "
     "southward to Oslo northward. Right: the error at each gauge when it is predicted from the "
     "other five. Three of six are within 0.35 m; the largest error is at Oslo, the northernmost "
     "gauge, where prediction becomes extrapolation."))
 S.append(P(
- "The mean absolute error is <b>0.73 m</b>, with a mean bias of −0.34 m. The worst case is 2.55 m at "
+ "The mean absolute error is <b>0.73 m</b>, with a mean bias of -0.34 m. The worst case is 2.55 m at "
  "Oslo. For the receding-limb scene of 8 May the same test gives 0.65 m.", body))
 S.append(P(
  "That looks like success, but it is not yet a test of the satellite. The water level here is "
- "being interpolated between gauges — six measurements spread over 150 km of river. The satellite "
+ "being interpolated between gauges - six measurements spread over 150 km of river. The satellite "
  "supplied the outline of the flood, not its height.", body))
 
-S.append(P("3. What happens without gauges", h2))
+S.append(P("3. What happens without gauges?", h2))
 S.append(P(
  "The value of a satellite method is that it should work where no gauges exist. To test that, we "
  "removed an entire band of shoreline, rebuilt the water surface from the remaining shoreline "
  "only, and predicted the removed band. This is the honest test of whether the surface can be "
  "extended beyond what was measured.", body))
 S.extend(fig("fig3_holdout.png", 150*mm,
-    "Figure 3. Hiding a whole band of shoreline and predicting it. Red is the mean absolute error, "
+    "Figure 4. Hiding a whole band of shoreline and predicting it. Red is the mean absolute error, "
     "orange the worst single error. Band 5 is the worst: 11.04 m mean error, 18.13 m worst."))
 S.append(P(
  "Across 8,334 held-out shoreline pixels the mean absolute error is <b>5.07 m</b>, and the worst "
@@ -185,7 +224,7 @@ S.append(P(
  "water assumption breaks down over 150 km of sloping, low-gradient river.", body))
 S.append(P(
  "<b>This is the central result.</b> On this reach the satellite contributes the flood's outline, "
- "not its height. A height map of the quality shown in Figure 2 is only possible because six "
+ "not its height. A height map of the quality shown in Figure 3 is only possible because six "
  "gauges are spaced along the river.", callout))
 
 S.append(PageBreak())
@@ -193,12 +232,12 @@ S.append(PageBreak())
 # ---------------- BRAZOS ----------------
 S.append(P("4. Testing the code against known truth", h2))
 S.append(P(
- "The Red River has no independent measurement of flood height for 2023 — no surveyed high-water "
+ "The Red River has no independent measurement of flood height for 2023 - no surveyed high-water "
  "marks, no satellite altimetry, no hydraulic model. To check whether our <i>code</i> is at least "
  "correct, we turned to a published benchmark with a known answer: the Brazos River, Texas, 2016, "
  "where an independent hydrodynamic model (iRIC) supplies the true depth everywhere.", body))
 S.extend(fig("fig4_truth.png", 165*mm,
-    "Figure 4. Left: why the Red River cannot be independently validated — the nearest surveyed "
+    "Figure 5. Left: why the Red River cannot be independently validated - the nearest surveyed "
     "high-water mark is 1,676 km away and the nearest satellite altimetry pass 214 km. Right: on "
     "the Brazos benchmark, the published product matches the model closely across 484,384 cells."))
 S.append(P(
@@ -208,21 +247,21 @@ S.append(P(
 S.append(P("5. Does our code match the published algorithm?", h2))
 S.append(table([
     ["Version tested", "Cells", "Mean abs error", "RMSE", "Bias"],
-    ["Published FwDET v2.0 raster", "484,384", "0.382 m", "0.680 m", "−0.314 m"],
-    ["Our implementation", "484,384", "1.551 m", "2.549 m", "−1.247 m"],
-    ["Published algorithm, re-implemented by us", "484,384", "1.541 m", "2.492 m", "−1.280 m"],
+    ["Published FwDET v2.0 raster", "484,384", "0.382 m", "0.680 m", "-0.314 m"],
+    ["Our implementation", "484,384", "1.551 m", "2.549 m", "-1.247 m"],
+    ["Published algorithm, re-implemented by us", "484,384", "1.541 m", "2.492 m", "-1.280 m"],
 ], [70*mm, 26*mm, 30*mm, 5*mm + 5*mm, 28*mm]))
 S.append(P("Table 2. Brazos 2016, 484,384 paired cells, same flood outline and same grid.", cap))
 S.append(P(
  "Our implementation and our re-implementation of the published algorithm agree to <b>0.01 m</b>. "
- "Both differ from the published raster — but that is not a coding error. The published raster was "
+ "Both differ from the published raster - but that is not a coding error. The published raster was "
  "produced with a different elevation model, a Google Earth Engine copy of USGS/NED, together with "
  "an outlier filter and a smoothing step that the archive does not include. We can demonstrate the "
  "difference is in the elevation data, not the algorithm: reconstructing the elevation model the "
  "published product must have used gives a surface 0.60 m different in standard deviation and four "
  "times steeper than the one we downloaded.", body))
 S.extend(fig("fig5_brazos_depth.png", 150*mm,
-    "Figure 5. Error grows with water depth on both versions. The comparison is between the "
+    "Figure 6. Error grows with water depth on both versions. The comparison is between the "
     "published product (different elevation data) and the same algorithm run on our elevation data."))
 S.append(P(
  "The honest reading: <b>our code is faithful to the published algorithm</b>. We cannot reproduce "
@@ -246,7 +285,7 @@ S.append(table([
 ], [70*mm, 100*mm]))
 S.append(P("Table 3. Limits, each measured rather than assumed.", cap))
 S.append(P(
- "One further caution concerns the 0.73 m figure itself. It is a test of internal consistency — "
+ "One further caution concerns the 0.73 m figure itself. It is a test of internal consistency - "
  "how well the six gauges agree with a smooth curve through themselves. It does not tell us the "
  "water surface was correct in absolute terms, because no independent measurement exists to check "
  "it against.", body))
@@ -265,19 +304,19 @@ S.append(P(
  "The missing ingredient is ground truth, and it is not available in any public dataset for this "
  "event. A request has been made to the North Dakota Department of Water Resources and the US Army "
  "Corps of Engineers for surveyed high-water marks or channel sections. Until such data arrives, "
- "the honest claim is a verified method and a measured limitation — not an accuracy figure.", body))
+ "the honest claim is a verified method and a measured limitation - not an accuracy figure.", body))
 
 S.append(Spacer(1, 10))
-S.append(P("Appendix — how each number was produced", h2))
+S.append(P("Appendix - how each number was produced", h2))
 S.append(table([
     ["Figure / number", "Source"],
     ["0.73 m gauge error", "Leave-one-out spline across 6 gauges, 26 Apr 2023 (scripts + section 2)"],
     ["0.65 m gauge error", "Same test, 8 May 2023"],
     ["5.07 m / 18.13 m", "Spatial holdout, 8,334 shoreline pixels (scripts/validate_spatial_holdout.py)"],
-    ["349 / 160 km²", "GFM flood extent on the study grid, 26 Apr and 8 May"],
+    ["349 / 160 km2", "GFM flood extent on the study grid, 26 Apr and 8 May"],
     ["0.382 / 0.680 m", "Published raster vs iRIC model, 484,384 cells"],
     ["1.551 / 1.541 m", "Our implementation and re-implemented reference on the same DEM"],
-    ["20.9 Mpx, 135 s", "Full pipeline run, 2455 × 8522 grid at 20 m"],
+    ["20.9 Mpx, 135 s", "Full pipeline run, 2455 x 8522 grid at 20 m"],
 ], [45*mm, 125*mm]))
 S.append(Spacer(1, 6))
 S.append(P(
