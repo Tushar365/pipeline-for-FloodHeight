@@ -43,6 +43,10 @@ gauge-internal, not truth-referenced. See [`docs/GROUND_TRUTH.md`](docs/GROUND_T
 
 In-channel depth is *flood rise above baseflow*, not depth above the bed.
 
+## Report
+
+**[Red_River_Flood_Height_Report.pdf](docs/Red_River_Flood_Height_Report.pdf)** — 7-page illustrated research report with method, results and limitations.
+
 ## Understand it visually
 
 Open **[`notebooks/flood_depth_explained.ipynb`](notebooks/flood_depth_explained.ipynb)**.
@@ -100,6 +104,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 Inputs: Sentinel-1 RTC (CC-BY-4.0, via ASF), 3DEP (public domain), USGS NWIS (public domain),
 JRC Global Surface Water (non-commercial terms unclear — flagged), NLCD (public domain),
 NHD (public domain), GFM (Copernicus EMS). See `docs/DATA_REQUIREMENTS.md` for per-layer notes.
+
 
 
 
