@@ -12,7 +12,7 @@ Systematic sweep for what is missing: data, code, docs. Updated after the fixes 
 | G4 | Coastal filter was never implemented | documented, no code | `coastal_filter()` implemented and wired |
 | G5 | `along_channel_km()` was dead code returning a placeholder | `90.0 - (rows+0.5)*0.0` | replaced with a working latitude coordinate + a note explaining why the geodesic version failed |
 | G6 | Config keys silently ignored | 14 unreferenced keys | most now consumed; remainder listed below |
-| G7 | No pytest in a writable environment | tests unrun | `.venv` (Python 3.12) created in-repo; **30 tests pass** |
+| G7 | No pytest in a writable environment | tests unrun | `.venv` (Python 3.12) created in-repo; **39 tests pass** |
 
 ### A correction inside G2
 
@@ -105,8 +105,12 @@ problem for SWOT, whose granules carry continent-scale bounding rectangles.
 for this reach. The downloaded granules have been deleted. See
 `HOW_TO_GET_WATER_HEIGHT.md` Part 3 for the per-beam evidence.
 
-**Untested avenue:** query SWOT by *river reach ID* rather than bbox. If the Red River of
-the North is a named SWOT reach, its `Node` product gives virtual stations directly.
+**SWOT reach-ID query — RUN, avenue closed for this event.** The Red River of the North *is*
+a named SWOT/SWORD reach (`71226800041` … `71226500181`, 23 contiguous mainstem reaches,
+1,475 nodes, 1,089 with observed WSE). But the 2023 swaths cross only the Fargo end
+(46.60–47.04 N, roughly the first 20 km of 151 km), and the public node product carries
+only an all-overpass median with no dates. It cannot supply an independent 2023 height
+series or replace the gauges. Evidence and method: `GROUND_TRUTH.md` §4.3.
 
 ## Still missing
 
@@ -138,7 +142,7 @@ the North is a named SWOT reach, its `Node` product gives virtual stations direc
 | Check | Result |
 |---|---|
 | `check_inputs.py --grid` | **18 checks: 16 pass, 2 warn, 0 fail** |
-| pytest | **30 pass** |
+| pytest | **39 pass** |
 | Full 5-scene run | 135 s (measured on the extended 20.9 Mpx grid) |
 | Deterministic | yes, identical SHA-256 |
 | Extent in-reach | 349 km² / 160 km² (GFM) |

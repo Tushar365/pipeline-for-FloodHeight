@@ -1,120 +1,105 @@
 # Reproduce
 
-Three levels. Level 0 needs nothing but a Python with `tomllib` (stdlib on 3.11+).
-Level 1 needs `rasterio`. Level 2 needs the full dependency set and is not yet implemented.
-
----
-
-## Level 0 — verify the data store (2 seconds, no dependencies)
+Everything below runs from the repo root with the in-repo virtual environment. The venv
+already contains `flooddepth.pth` in `site-packages`, so the package is importable without
+touching `PYTHONPATH`. Always clear it first:
 
 ```powershell
 cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
-python scripts\check_inputs.py
+$env:PYTHONPATH=''
 ```
 
-Prints one line per declared input: `PASS` / `FAIL` / `WARN`, then a summary count.
-Exit code 0 if no FAIL, 1 otherwise. This is the gate to run before anything else.
+Do **not** use system Python and do **not** add `src` to `sys.path` manually.
 
 ---
 
-## Level 1 — verify the canonical grid (needs rasterio)
+## 1. Verify the input store (about 2 s)
 
 ```powershell
-python scripts\check_inputs.py --grid
+.\.venv\Scripts\python.exe scripts\check_inputs.py
 ```
 
-Builds the canonical grid from the SAR segment bounds, then reports for each raster the
-warped shape and whether it matches. Fails if the SAR segments are not on a consistent grid
-(the property that makes change detection valid).
+One line per declared input: `PASS` / `WARN` / `FAIL`, then a summary count. Exit code 0 if
+there is no `FAIL`.
 
-### Environment
-
-The research venv at `flood-depth-research\.venv` **works** and is the fastest way to
-run today:
+## 2. Verify the canonical grid (about 10 s)
 
 ```powershell
-$v = 'D:\projects\flood-depth-FH_D\0001\flood-depth-research\.venv\Scripts\python.exe'
-$env:PYTHONPATH = "$PWD\src"      # note: only this repo's src, nothing else
-& $v -m flooddepth.cli plan --config configs\red_river_2023.toml
+.\.venv\Scripts\python.exe scripts\check_inputs.py --grid
 ```
 
-It has `numpy 2.4.6`, `scipy 1.17.1`, `rasterio 1.4.4`, `pandas 3.1.1`.
+Builds the canonical grid from the SAR segment bounds and checks every raster warps to it.
+Current expected result: **16 pass, 2 warn, 0 fail, 0 skip** (the two warnings are the
+`rise` SAR fill north of 47.85 N and the degenerate 2023-04-21 GFM tile — both documented in
+`DATA_DEFECTS.md`).
 
-> **Do not put `data\_tools\pylibs` on `PYTHONPATH` when using that venv.** Those
-> packages are built for CPython 3.14 and importing them under 3.11 makes numpy fail
-> with a misleading "compiled module incompatible" error. That was a setup mistake,
-> not a broken venv.
-
-For a clean, reproducible environment, use `uv` (cache dir must be writable, since the
-default cache is blocked in this sandbox):
+## 3. Tests
 
 ```powershell
-$env:UV_CACHE_DIR = "$env:TEMP\uv-cache"
-uv venv --python 3.12 .venv
-uv pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
----
+Expected: **39 passed** (39 tests collected with pytest 9.2.0; an older note in this repo
+said 30, which was stale).
 
-## Level 2 — full run (once stages exist)
-
-Full-corridor runs are not yet viable on 16 GB (see `docs/TEST_RUN.md`). Use a small AOI:
+## 4. Full run (about 135 s)
 
 ```powershell
-python -m flooddepth.cli run --config configs\red_river_2023.toml `
+.\.venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml
+```
+
+Expected, on the full 20.9 Mpx corridor:
+
+- 5 configured scenes; only `near_crest` (2023-04-26) and `falling_limb` (2023-05-08) have
+  GFM coverage, so the other three print `no GFM coverage … SKIPPING scene`;
+- `near_crest`: `s04 channel prior: n_folds=5 ME=-0.29 MAE=0.77 RMSE=1.20 m`,
+  `s06: n=1 … MAE=5.12 m`;
+- `falling_limb`: `s04 … MAE=0.74 m`, `s06: n=1 … MAE=1.61 m`.
+
+Outputs land in `outputs\runs\rr2023_v1\` with a `manifest.json` recording every input's
+SHA-256, the config hash and package versions. The run is deterministic: two runs give
+identical depth rasters.
+
+To iterate quickly on a small AOI:
+
+```powershell
+.\.venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml `
   --scenes near_crest --bbox -96.83 46.83 -96.74 46.89
 ```
 
-Writes `outputs\runs\{run_id}\`. Verify with:
+~0.12 Mpx and about 20 s.
+
+## 5. The two headline validations
 
 ```powershell
-# Tier 2 gates are written by the run itself:
-Get-Content outputs\runs\rr2023_v1\qa\near_crest_checks.json
-Get-Content outputs\runs\rr2023_v1\validation\near_crest_gauges.json
+# water surface at gauges: leave-one-gauge-out
+.\.venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml --scenes near_crest
+
+# water surface with a whole shoreline band removed: 5.07 m MAE
+.\.venv\Scripts\python.exe scripts\validate_spatial_holdout.py
 ```
 
----
+The second prints per-band bias/MAE/worst and `OVERALL … MAE 5.07 m`. This is the measurement
+that limits the claim; see `VALIDATION_RESULTS.md` and `RESULTS.md`.
 
-## Reproducing a previous run exactly
+## 6. What is not reproducible from this repo alone
 
-```powershell
-python scripts\verify_run.py outputs\runs\rr2023_v1
-```
+| Item | Why |
+|---|---|
+| SWOT/Icesat-2 downloads | search-only in this task; protected granules need Earthdata login (`CREDENTIALS.md`) |
+| Surveyed high-water marks | none exist on this reach; see `GROUND_TRUTH.md` |
+| Extent from our own SAR | retrieval proven below chance here; extent comes from Copernicus GFM (`DATA_DEFECTS.md` D3) |
 
-1. Re-hashes every input in `manifest.json`; any mismatch = fail.
-2. Re-hashes every output; any mismatch = fail.
-3. Re-runs `check_inputs.py` and compares the verdicts.
-4. Recomputes `config_hash` from `configs\red_river_2023.toml`.
-
-Because Tier 2.10 requires bit-identical output for identical inputs, a genuine mismatch means
-either the environment changed (version drift) or a stage is not deterministic (e.g. an
-unseeded RNG, or dict-ordering in a loop). Both are bugs to fix, not to explain away.
-
----
+There is **no** `scripts/verify_run.py`; verify a run by comparing the `manifest.json`
+input/output SHA-256 values against a second run, which is what the determinism claim rests on.
 
 ## Adding a new reach
 
 1. Copy `configs\red_river_2023.toml` → `configs\{new_reach}.toml`.
-2. Edit `[aoi]`, `[scenes]`, `[inputs]` paths.
-3. `python scripts\check_inputs.py --config configs\{new_reach}.toml`
-4. No code changes. If an adapter is needed for a new source type, add it under
+2. Edit `[aoi]`, `[scenes]` and the input paths.
+3. Run `check_inputs.py --grid` (it validates the declared input families against the
+   data root; the config file is chosen by the run command, not by the checker).
+4. No stage changes. If a new source type is needed, add an adapter under
    `src\flooddepth\sources\` implementing the `Adapter` protocol.
 
-This is the reuse test: **if adding a reach requires editing a stage, the abstraction is wrong.**
-
----
-
-## Provenance of every number in the docs
-
-| Claim | Source |
-|---|---|
-| SAR grid identical across dates | `seg3` transform compared across 5 dates — identical to 1e-9 |
-| `rise` fill north of 47.85 °N | `final_gauge_coverage.json`; pixel count of `-32768` |
-| permanent-water tile wrong | rasterio bounds `-100,-90,30,40` vs AOI `46.6,48.25` |
-| 6 in-reach gauges | `hydrograph_summary.json` + reach bbox |
-| zero HWMs | `hwm\stn_hwm_reach_subset.json` == `[]` |
-| GFM 2 of 6 dates | `FINAL_REPORT.md` §3.4 |
-| 27 of 27 1 m tiles | `dem\tiles\` file count vs `coverage_plan_corrected_2km.json` |
-| ft->m gauge conversion correct | reproduced `hydrograph_summary.json` peaks exactly (10/10 gauges, diff +0.000 m) |
-| pipeline is deterministic | two runs, identical SHA-256 of `near_crest_depth.tif` |
-
+The reuse test: **if adding a reach requires editing a stage, the abstraction is wrong.**

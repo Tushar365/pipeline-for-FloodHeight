@@ -3,13 +3,16 @@
 Water-surface elevation (WSE) and flood depth, in NAVD88 metres, from Sentinel-1 RTC
 imagery plus a DEM. Extent → boundary WSE → interpolated WSE surface → depth = WSE − DEM.
 
+> **Start here: [`docs/RESULTS.md`](docs/RESULTS.md)** — the one-page, two-minute summary of
+> what this pipeline does, what it cannot do, and where to look next.
+
 **Status:** `v0.5` — runs end to end on the **full 20.9 Mpx corridor in ~135 s** with a
 fast EDT-based FwDET, manifest and per-scene QA gates, verified deterministic.
 
 **Read [`docs/DATA_DEFECTS.md`](docs/DATA_DEFECTS.md) before trusting any depth value.**
 
-**Read [`docs/VALIDATION_RESULTS.md`](docs/VALIDATION_RESULTS.md) first.** It records the
-measurements that limit what this project may claim.
+**Read [`docs/VALIDATION_RESULTS.md`](docs/VALIDATION_RESULTS.md) before quoting a number.** It
+records the measurements that limit what this project may claim.
 
 ### What this is
 
@@ -24,16 +27,20 @@ exist every 20-45 km.
 | Test | Result |
 |---|---|
 | Gauges alone, no satellite at all | MAE **0.73 m** |
-| Full pipeline (satellite + DEM + gauges) | MAE **0.76 m** |
+| Full pipeline, s04 channel prior (5 in-mask folds; gauges only enter the height) | MAE **0.77 m** |
 | Satellite surface with a shoreline gap (spatial holdout) | MAE **5.07 m**, worst 18.1 m |
 
 The satellite contributes **extent**, not height. The 0.73 m figure is the gauges doing the
-work. Where a shoreline is not sampled, the surface degrades to 6-11 m error
-(`scripts/validate_spatial_holdout.py`).
+work. Where a whole shoreline band is withheld, the surface degrades to 2.4–11.0 m MAE
+per band, 5.07 m overall (`scripts/validate_spatial_holdout.py`).
 
 Also: **no independent height validation exists for this reach.** ICESat-2 beams miss it by
-214 km and SWOT coverage is unconfirmed. Every accuracy figure is gauge-internal, not
-truth-referenced. In-channel depth is *flood rise above baseflow*, not depth above the bed.
+214 km, and the 2023 SWOT swaths reach only the Fargo end (46.60–47.04 N, roughly the
+first 20 km of the 151 km reach) with no dated node series. Every accuracy figure is
+gauge-internal, not truth-referenced. See [`docs/GROUND_TRUTH.md`](docs/GROUND_TRUTH.md) §4.3.
+
+In-channel depth is *flood rise above baseflow*, not depth above the bed.
+
 ## Understand it visually
 
 Open **[`notebooks/flood_depth_explained.ipynb`](notebooks/flood_depth_explained.ipynb)**.
@@ -59,6 +66,7 @@ uv pip install --python .venv\Scripts\python.exe numpy scipy rasterio matplotlib
 
 | Document | Contents |
 |---|---|
+| [`docs/RESULTS.md`](docs/RESULTS.md) | **One-page, non-specialist summary of the result and its limits** |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module layout, the adapter seam, data flow |
 | [`docs/METHOD.md`](docs/METHOD.md) | The algorithm stage by stage, with formulas |
 | [`docs/SUCCESS_CRITERIA.md`](docs/SUCCESS_CRITERIA.md) | Measurable pass/fail gates |

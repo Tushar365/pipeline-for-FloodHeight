@@ -80,11 +80,11 @@ bytes. `icacls`, `takeown`, `Remove-Item -Force` all fail. Cosmetic only:
 
 ```powershell
 cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
-$env:PYTHONPATH = "$PWD\src"
+$env:PYTHONPATH=''   # .venv/Lib/site-packages/flooddepth.pth makes the package importable
 
 # verify the required set is intact
 .\.venv\Scripts\python.exe scripts\check_inputs.py --grid     # expect 16 pass / 2 warn / 0 fail
-.\.venv\Scripts\python.exe -m pytest tests -q                 # expect 30 pass
+.\.venv\Scripts\python.exe -m pytest tests -q                 # expect 39 pass
 
 # reproduce
 .\.venv\Scripts\python.exe -m flooddepth.cli run --config configs\red_river_2023.toml
@@ -108,8 +108,9 @@ SHA-256, the config hash and package versions. Two runs produce bit-identical de
 ## 6. Two standing caveats
 
 1. **No independent height validation exists for this reach.** ICESat-2 beams do not cross it
-   (nearest 214 km) and SWOT coverage is unconfirmed. Every accuracy figure is
-   **gauge-internal** (leave-one-gauge-out), not truth-referenced. Correct statement:
+   (nearest 214 km), and the 2023 SWOT swaths reach only the Fargo end (~20 of 151 km)
+   with no dated node series. Every accuracy figure is **gauge-internal**
+   (leave-one-gauge-out), not truth-referenced. Correct statement:
    *"consistent with the gauge network to 0.76 m MAE"*.
 2. **In-channel depth is flood rise above baseflow, not depth above the bed.** Near-infrared
    lidar does not penetrate water, so the DEM holds the low-flow surface inside the channel.

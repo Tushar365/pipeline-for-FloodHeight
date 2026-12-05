@@ -58,7 +58,7 @@ held-out band.
 | 5285257–5307113 (north) | 1,684 | −11.01 m | **11.04 m** | 18.13 m |
 | 5307113–5328970 (far north) | 4,554 | −1.30 m | **2.40 m** | 12.87 m |
 
-**6–11 m MAE over a gap in the shoreline.**
+**2.4–11.0 m MAE per band, 5.07 m overall, over a gap in the shoreline.**
 
 ### Why
 
@@ -77,7 +77,7 @@ The 0.73 m figure that looks good is **the gauges doing the work**, not the sate
 |---|---|---|
 | **Flood extent** | ✅ good | GFM mask reproduces the reported figures exactly (see §3) |
 | **Water surface where gauges are dense (20–45 km)** | ✅ good | MAE 0.73 m, but gauge-driven |
-| **Water surface on an ungauged reach** | ❌ **fails** | 6–11 m MAE (Test C) |
+| **Water surface on an ungauged reach** | ❌ **fails** | 2.4–11.0 m MAE per band, 5.07 m overall (Test C) |
 | **Depth on the floodplain** | ⚠️ extent × DEM, inherits both errors | not independently validated |
 | **Depth in the channel** | ❌ not possible | DEM holds the low-flow water surface, not the bed; no bathymetry |
 | **Own SAR flood retrieval** | ❌ not possible here | proven below chance, see `DATA_DEFECTS.md` D3 |
@@ -117,7 +117,7 @@ Both are correct. **Any quoted extent number must state its bounding box.**
 | **Surveyed high-water marks** | the only true independent check; zero exist on this reach | outstanding — request from ND SWC / USACE St. Paul; see `GROUND_TRUTH.md` |
 | **Calibrated hydrodynamic model** | independent estimate, different error structure | outstanding |
 | **Bathymetry / channel cross-sections** | the only route to channel bed depth | outstanding |
-| **Altimetry over the reach** | would give independent height | ❌ does not exist here — ICESat-2 misses by 214 km, SWOT unverified |
+| **Altimetry over the reach** | would give independent height | ❌ unsuitable here — ICESat-2 misses by 214 km; SWOT reach exists but 2023 swaths cover only the Fargo end (~20 of 151 km) and its node WSE is undated (`GROUND_TRUTH.md` §4.3) |
 | **A flood mask that reaches the channel** | would let FwDET be scored at more gauges | ❌ SAR thresholding fails on this reach |
 
 ---
@@ -130,8 +130,15 @@ cd D:\projects\flood-depth-FH_D\0001\flood-depth-pipeline\data\pipeline--v.1
 ```
 
 Prints per-scene mask extent, FwDET range, channel prior leave-one-out, and gauge
-comparison. The spatial-holdout test (Test C) is in this document only; it was run ad hoc
-and is not yet a script. **Known gap** — it should become
-`scripts/validate_spatial_holdout.py` so the 6–11 m result is reproducible.
+comparison.
+
+Reproduce Test C with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\validate_spatial_holdout.py
+```
+
+It rebuilds the held-out surface from the remaining shoreline and prints per-band and
+OVERALL bias, MAE and worst case (current OVERALL: bias −4.45 m, MAE 5.07 m, worst 18.13 m).
 
 

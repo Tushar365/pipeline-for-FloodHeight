@@ -69,8 +69,8 @@ Amplitude change works when water is specular and unvegetated.
 
 - **Delivers:** better *extent*, specifically under vegetation where amplitude fails.
 - **Cannot deliver:** height at all. It is still a horizontal measurement.
-- **Relevance here:** this was the untested avenue when amplitude thresholding failed
-  (see `DATA_DEFECTS.md` D3). It fixes the mask, not the height.
+- **Relevance here:** not pursued — it fixes the mask, not the height, and the extent gap is
+  already filled by GFM (see `DATA_DEFECTS.md` D3).
 
 ### D. Hydraulic / statistical models → height where no sensor looks
 
@@ -149,12 +149,22 @@ Nearest approach to Fargo (46.861 N, −96.783 E), per beam, for the 2023-04-14 
 this river. ICESat-2's beams simply did not pass over this reach during the 2023 flood
 window.
 
-### SWOT — NOT VERIFIED, and probably not usable
+### SWOT — reach exists, but the 2023 swath covers only the Fargo end
 
-SWOT's bbox match is equally uninformative (continent-scale rectangles). The RiverSP
-product is organised per **river reach ID**, so the correct test is whether the Red River of
-the North exists as a SWOT reach in the river database — that query has **not** been run.
-Do not assume coverage.
+SWOT's bbox match is uninformative (continent-scale rectangles), and so is searching the
+GranuleUR: it contains cycle/pass/continent, not a river reach ID. The correct query was
+run in 2026-12 against the public SWORD v17c reach/node products that back the RiverSP
+granules.
+
+**Result:** the Red River of the North is a named mainstem SWOT/SWORD river, 23 contiguous
+reaches from Fargo to Oslo (`71226800041` … `71226500181`), 1,475 nodes, 1,089 of them with
+non-null `wse_obs_p50`. But the **2023 swath polygons cover only 46.60–47.04 N** — the
+Fargo end, roughly the first 20 km of the 151 km reach; Oslo is never inside a 2023 swath.
+The public node column is a multi-overpass median, not a dated series, so it cannot be
+matched to the 2023-04-26 scene.
+
+SWOT therefore cannot serve as the independent height layer for this event. Full detail:
+`GROUND_TRUTH.md` §4.3.
 
 ### The honest position
 
@@ -174,8 +184,8 @@ This is a genuine limitation of the data landscape, not of the pipeline. It mean
 
 1. **Check the full ICESat-2 archive** (not just 2023) for any beam crossing the reach — useful
    for datum consistency, not for this event's crest.
-2. **Query SWOT by river reach ID** rather than bbox. If the Red River is a named SWOT reach,
-   `Node` products give virtual stations directly. This is the one untested avenue.
+2. ~~Query SWOT by river reach ID.~~ **Done — see above.** The reach exists, but the 2023
+   swath is Fargo-end only and the aggregate WSE is undated. Avenue closed for this event.
 3. **Surveyed high-water marks** — verified zero exist on this reach.
 4. **A calibrated hydrodynamic model** — independent estimate, different error structure.
 
@@ -204,8 +214,9 @@ Concretely, the next step for this task is:
    **ATTEMPTED AND FAILED** - six granules were downloaded (764 MB) and every beam
    inspected; the nearest beam to Fargo is **214 km** away. No beam crosses this reach.
    See Part 3. The granules were deleted.
-2. **Acquire SWOT RiverSP Node/Reach** for the 2023-04 passes. These give WSE at virtual
-   stations along the channel.
+2. ~~**Acquire SWOT RiverSP Node/Reach** for the 2023-04 passes.~~ **CHECKED AND RULED OUT**
+   — the reach exists, but the 2023 swaths cover only 46.60–47.04 N (the Fargo end, ~20 of
+   151 km) and the public node WSE is an undated all-overpass median. See Part 3.
 3. **Compare both against the 6 USGS gauges** at matching times. That is a genuine
    independent validation of both the satellite height retrievals and the gauge datum
    arithmetic — the first time this project would have a height check that is not
@@ -284,7 +295,7 @@ satellite-vs-gauge.
 |---|---|---|---|
 | **1. Surveyed field measurement** | RTK-GNSS water edge, ADCP discharge, surveyed HWM | yes | **none available** (zero HWMs exist) |
 | **2. In-situ instrument, datum-surveyed** | USGS gauge with independently levelled datum | mostly | available, but datum is a bookkeeping offset |
-| **3. Independent satellite height** | ICESat-2 ATL13, SWOT RiverSP | yes — different sensor, different physics | **exists, unused** (see Part 3) |
+| **3. Independent satellite height** | ICESat-2 ATL13, SWOT RiverSP | yes — different sensor, different physics | **not usable here** — ICESat-2 misses by 214 km; the 2023 SWOT swath is Fargo-end only and undated (see Part 3) |
 | **4. Hydrodynamic model** | HEC-RAS / LISFLOOD-FP output | no — model, not observation | not available |
 | **5. Another version of our own product** | FwDET vs FwDET | no | useless as validation |
 
