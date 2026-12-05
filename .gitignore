@@ -23,3 +23,7 @@ cookies.txt
 .dsh/
 pytest-cache-files-*/
 
+
+# local report scratch
+outputs/
+docs/report_figures/*.tmp

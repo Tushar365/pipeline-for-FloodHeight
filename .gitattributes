@@ -1,0 +1,17 @@
+# Normalise line endings
+* text=auto eol=lf
+
+# Binary assets - never diff, never merge
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.pdf  binary
+*.tif  binary
+*.tiff binary
+*.h5   binary
+*.zip  binary
+
+# Lock files
+pyproject.toml text
+*.toml text
+*.ipynb text

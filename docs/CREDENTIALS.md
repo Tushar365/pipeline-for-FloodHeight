@@ -113,6 +113,7 @@ Verified: `git check-ignore .env` returns `.gitignore:11:.env`, and `.env` does 
 ## Note on the stale `.netrc`
 
 This machine has `C:\Users\tusha\.netrc` with an `urs.earthdata.nasa.gov` entry
-(`tushar365`). **EDL rejects it — HTTP 401.** It is stale. `flooddepth.credentials` reads
+(`<your-username>`). **EDL rejects it — HTTP 401.** It is stale. `flooddepth.credentials` reads
 `.env` only, deliberately: a `.netrc` is global and silent, which makes expiry hard to
 diagnose.
+
