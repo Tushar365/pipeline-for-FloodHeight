@@ -177,8 +177,9 @@ This is a genuine limitation of the data landscape, not of the pipeline. It mean
 - the water-surface product **cannot be validated against an independent height sensor**
   with the data currently available;
 - any accuracy figure quoted is **gauge-internal** (leave-one-gauge-out), not truth-referenced;
-- the honest uncertainty statement is "consistent with the gauge network to 0.76 m MAE",
-  not "accurate to 0.76 m".
+- the honest uncertainty statement is "consistent with the gauge network to about 0.75 m MAE",
+  not "accurate to 0.75 m" — and that figure comes from a gauge spline, not from the written
+  FwDET raster, which scores about 5 m.
 
 ### What would change this
 
@@ -286,7 +287,7 @@ instructive: at Drayton and Pembina the FwDET surface is the *floodplain* water 
 flat river is not an error, it is two different surfaces being subtracted.
 
 **This is exactly why the gauge-anchored channel stage (`s04`) was necessary**, and why its
-own validation is leave-one-gauge-out (MAE 0.76 m) rather than
+own validation is leave-one-gauge-out (MAE 0.77 m, diagnostic only) rather than
 satellite-vs-gauge.
 
 ### The hierarchy of what counts as evidence

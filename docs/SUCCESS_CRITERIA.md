@@ -68,7 +68,7 @@ scene-time NWIS 63160 converted ft → m. Spatially held-out folds; never random
 | P95 absolute error | `<= 0.50 m` | `<= 2.00 m` | derived |
 | Coverage of the σ band | 80–95 % of residuals inside `±1.96σ` | same | calibration check |
 | n | `>= 4` gauges per scene | — | 6 in-reach; `rise` loses 2 |
-| **Channel WSE, leave-one-gauge-out** | ME <= 0.3 m, MAE <= 2.0 m | **ME -0.29 m, MAE 0.76 m** (spline) | achieved, `s04_channel` |
+| **Channel prior, leave-one-gauge-out** | ME <= 0.3 m, MAE <= 2.0 m | **ME -0.29 m, MAE 0.77 m, n=5** | **diagnostic only — not written to the product** |
 | **Ungauged shoreline gap (spatial holdout)** | MAE <= 2.0 m would make it usable ungauged | **MAE 5.07 m, worst 18.1 m - FAILS** | `scripts/validate_spatial_holdout.py` |
 
 **Hard limits, stated up front rather than discovered later:**

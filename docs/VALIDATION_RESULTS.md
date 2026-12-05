@@ -36,12 +36,24 @@ the mask covers the floodplain.
 
 A 1-D valley profile fitted only to gauge readings:
 
-| Method | Data used | MAE |
-|---|---|---:|
-| Gauge spline only | 6 gauges, no satellite, no DEM | **0.73 m** |
-| Full pipeline | satellite + DEM + gauges | **0.76 m** |
+| Estimator | Data used | n | MAE |
+|---|---|---:|---:|
+| Gauge spline, all gauges | gauges only — no satellite, no DEM | 6 | **0.73 m** |
+| Same spline, Thompson skipped | gauges only — no satellite, no DEM | 5 | **0.77 m** |
+| FwDET (the written raster) | satellite mask + DEM | 1 | **5.10 m** |
+| FwDET, spatial holdout | satellite mask + DEM | 8,334 px | **5.07 m** |
 
-**Identical within noise.** The satellite currently contributes extent, not height.
+> **Correction (2026-12 audit).** An earlier version of this table had rows "Gauges alone
+> 0.73 m" and "Full pipeline 0.76 m", implying two different methods. They are the **same
+> estimator on different gauge subsets**: 0.73 m scores all 6 gauges, 0.77 m scores 5 because
+> Thompson sits 447 m from the rasterised NHD line and `sample_raster_at` returns NaN there.
+> Neither number contains satellite or DEM data. The "full pipeline" label was wrong.
+>
+> Also: `s04_channel` computes a gauge-anchored prior for this score but **`cli.py` writes
+> `fw.wse` (pure FwDET)** — the prior is never written to a raster.
+
+**The satellite contributes extent, not height.** The only rows that measure the satellite
+are the two FwDET rows, and they are the worst in the table.
 
 Even with only two anchors (Fargo and Oslo, 200 km apart), the gauge-only interpolation
 scores **MAE 0.72 m** — better than FwDET's 2.31 m.

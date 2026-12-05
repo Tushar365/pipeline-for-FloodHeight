@@ -96,12 +96,18 @@ D[~M] = NaN
 D[Z == DEM_nodata] = NaN
 ```
 
-## 6. Channel-anchored water surface (`s04_channel`) — implemented
+## 6. Channel prior (`s04_channel`) — **validated but NOT in the product**
+
+> **Read this first.** `s04_channel` builds a gauge-anchored channel water surface and scores
+> it leave-one-gauge-out. **That surface is never written to any raster.** `cli.py` writes
+> `fw.wse` (pure FwDET) to `wse/` and `depth/`. The module exists to measure how well a
+> channel prior *would* do; it is not wired into the output. Numbers quoted below are
+> diagnostics, not product accuracy.
 
 **Problem.** FwDET estimates the water surface from the floodplain edge. Gauges sit in the
 river channel, which a floodplain mask does not cover: with GFM as the mask, all 5 in-reach
 gauge pixels fell outside it. Interpolating the surface near the river from the far flood
-edge is what produced the +2.3 to +6.9 m gauge residuals.
+edge is what produced the +2.3 to +6.9 m FwDET-vs-gauge residuals.
 
 **Method.**
 
@@ -110,18 +116,16 @@ river  = rasterise(NHD mainstem) on the canonical grid
 prior  = interp(gauge WSE, by latitude) over river pixels   # along-channel proxy
 ```
 
-Latitude is used as the along-channel coordinate because the reach runs essentially
-north–south (Fargo 46.86 °N → Oslo 48.19 °N); the channel is near-meridional over 151 km,
-so the error is small relative to gauge spacing. Channel pixels then provide additional
-surface samples for the WSE field.
+Latitude is the along-channel coordinate because the reach runs essentially north–south
+(Fargo 46.86 °N → Oslo 48.19 °N) over 151 km, so the error is small relative to gauge spacing.
 
-**Validation is leave-one-gauge-out**, not in-sample. Each gauge is predicted from the
-others only, so the score is honest with n = 6.
+**Validation is leave-one-gauge-out.** Each gauge is predicted from the others only.
+**n = 5, not 6**: Thompson sits 447 m from the rasterised NHD line, so `sample_raster_at`
+returns NaN and that fold is skipped. (It was 6 before the bounds fix; the audit caught the
+difference between 0.73 m over 6 gauges and 0.76 m over 5.)
 
-**Interpolation choice matters more than anything else in this stage.** A water-surface
-profile is smooth, so a straight line between gauges 20–45 km apart is the wrong model.
-Measured leave-one-gauge-out (one gauge held out, predicted from the other five) across
-all 5 scenes:
+**Interpolation choice.** A water-surface profile is smooth, so a straight line between
+gauges 20–45 km apart is the wrong model. Measured leave-one-out across all 5 scenes:
 
 | Scene | linear MAE | **spline MAE** | linear max err | **spline max err** |
 |---|---:|---:|---:|---:|
@@ -131,23 +135,22 @@ all 5 scenes:
 | falling_limb | 1.487 | **0.658** | 5.29 | **2.54** |
 | post_flood | 2.212 | **1.375** | 6.69 | **2.01** |
 
-A natural cubic spline beats linear on every date and roughly halves the error. `s04`
-defaults to `interp = "spline"`.
+A natural cubic spline beats linear on every date. `s04` defaults to `interp = "spline"`.
 
-**Result** (full corridor, held out, spline):
+**Diagnostic score** (held out, spline, 5 folds — *not* product accuracy):
 
 | Scene | n folds | ME | MAE | RMSE |
 |---|---:|---:|---:|---:|
-| near_crest 2023-04-26 | 5 | −0.29 m | **0.76 m** | 1.20 m |
-| falling_limb 2023-05-08 | 5 | −0.60 m | **0.74 m** | 1.18 m |
+| near_crest 2023-04-26 | 5 | −0.29 m | 0.77 m | 1.20 m |
+| falling_limb 2023-05-08 | 5 | −0.60 m | 0.74 m | 1.18 m |
 
-The bias is essentially zero, but MAE ~1.7 m is large. That is the real scatter of water
-surface between gauges spaced 20–40 km apart on a low-gradient river, and it is why the
-depth-dependent uncertainty band widens in-channel rather than being quoted as one number.
+**This number contains no satellite and no DEM data.** It is a spline through gauge WSE.
+It is the same estimator as the "gauges alone" row in `VALIDATION_RESULTS.md`, scored on
+a different gauge subset — the two are **not** a method comparison. Do not present 0.73 m
+or 0.77 m as pipeline accuracy.
 
-**Remaining limitation.** This anchors the *surface*, not the bed. `D = WSE − DEM` still
-needs a bare-earth DEM (see D1); with a surface-model DEM the channel depth is biased low
-by the DEM's own height error.
+**Remaining limitation.** Even if wired in, this anchors the *surface*, not the bed.
+`D = WSE − DEM` still needs a bare-earth DEM (see D1).
 
 ## 6b. Channel depth — what the number actually means
 

@@ -4,8 +4,9 @@
 
 ## The result in one sentence
 
-**Copernicus GFM flood extent plus gauge-anchored interpolation reproduces the six USGS
-gauges to 0.73 m MAE (leave-one-gauge-out), where gauges exist every 20–45 km.**
+**This is a flood extent product with a gauge-interpolated water surface. It reproduces six
+USGS gauges to 0.73 m MAE (leave-one-gauge-out) where gauges exist every 20–45 km — but that
+number is a gauge spline, and the satellite-derived raster it ships scores about 5 m.**
 
 That is a statement about a *gauged* reach: the height comes from the gauges, and the
 satellite supplies the extent. It is not a satellite height retrieval and it is not
@@ -17,15 +18,22 @@ independent validation.
 (worst 18.13 m) over that gap.** The satellite gives us **where the water is — extent —
 not how high it is** on this reach.
 
-| Test | Data used | MAE |
-|---|---|---:|
-| Six gauges, leave-one-out, spline in latitude | gauge stage only | **0.73 m** |
-| s04 channel prior, five in-mask folds (current run) | gauge stage only ¹ | **0.766 m** |
-| Spatial holdout: remove a whole shoreline band | satellite + DEM, no gauges in the band | **5.07 m**, worst **18.13 m** |
+| Estimator | What it uses | n | MAE |
+|---|---|---:|---:|
+| Gauge spline, all scorable gauges | gauge stage only | 6 | **0.73 m** |
+| Same spline, Thompson skipped ¹ | gauge stage only | 5 | **0.77 m** |
+| **FwDET — the raster actually written** | satellite mask + DEM | 1 | **5.10 m** |
+| **FwDET, spatial holdout** | satellite mask + DEM | 8,334 px | **5.07 m**, worst **18.13 m** |
 
-¹ The sixth gauge (Thompson) falls outside the flood mask, so s04 scores five folds and
-prints `MAE=0.77`. When all six gauges are scorable the same spline gives 0.73 m. Neither
-figure contains an ungauged satellite height retrieval; both are gauge-internal.
+¹ Thompson sits 447 m from the rasterised NHD line, so `sample_raster_at` returns NaN and
+that fold is skipped. The 0.73 m and 0.77 m rows are therefore the **same estimator on
+different gauge subsets**, not two methods.
+
+> **Correction (2026-12 audit).** An earlier version of this table implied a "full pipeline"
+> row at 0.76 m. There is no such method. `s04_channel` computes a gauge-anchored prior and
+> scores it, but **`cli.py` writes `fw.wse` (pure FwDET)** — the prior never reaches a raster.
+> The only rows that measure the satellite are the two FwDET rows, and they are the worst in
+> the table.
 
 The 0.73 m number is **the gauges doing the work**. GFM is good at drawing the flood edge;
 FwDET then carries edge elevation across the floodplain. Where the edge is missing, nothing

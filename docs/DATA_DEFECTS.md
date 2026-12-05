@@ -189,6 +189,6 @@ D2/D6. Any claim of n ≈ 20 validation points is wrong.
 | Depth = flood rise above low-flow surface | ✅ that is what the pipeline actually computes |
 | Flood mask matches observed extent | ✅ with GFM as the source; ⚠️ only 2 of 6 dates |
 | Own SAR flood retrieval | ❌ not possible by thresholding (D3) |
-| Channel water surface, leave-one-gauge-out | ✅ ME −0.29 m, MAE **0.76 m** (near-crest, spline) |
+| Channel prior, held out (diagnostic; **not written to any raster**) | ME −0.29 m, MAE **0.77 m**, n=5 |
 | Channel depth | ❌ never claimed |
 

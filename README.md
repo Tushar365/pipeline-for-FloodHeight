@@ -27,11 +27,13 @@ exist every 20-45 km.
 | Test | Result |
 |---|---|
 | Gauges alone, no satellite at all | MAE **0.73 m** |
-| Full pipeline, s04 channel prior (5 in-mask folds; gauges only enter the height) | MAE **0.77 m** |
+| s04 channel prior, held out — *a gauge spline, not the written raster; 5 folds* | MAE **0.77 m** |
 | Satellite surface with a shoreline gap (spatial holdout) | MAE **5.07 m**, worst 18.1 m |
 
-The satellite contributes **extent**, not height. The 0.73 m figure is the gauges doing the
-work. Where a whole shoreline band is withheld, the surface degrades to 2.4–11.0 m MAE
+The satellite contributes **extent**, not height. The 0.73 m and 0.77 m rows are the **same
+estimator** (a cubic spline through gauge WSE) on different gauge subsets — they are not two
+methods, and neither contains satellite or DEM data. The written `wse/` and `depth/` rasters are
+pure FwDET; the channel prior in `s04` is scored but never written. Where a whole shoreline band is withheld, the surface degrades to 2.4–11.0 m MAE
 per band, 5.07 m overall (`scripts/validate_spatial_holdout.py`).
 
 Also: **no independent height validation exists for this reach.** ICESat-2 beams miss it by

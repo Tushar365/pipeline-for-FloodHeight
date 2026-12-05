@@ -111,7 +111,8 @@ SHA-256, the config hash and package versions. Two runs produce bit-identical de
    (nearest 214 km), and the 2023 SWOT swaths reach only the Fargo end (~20 of 151 km)
    with no dated node series. Every accuracy figure is **gauge-internal**
    (leave-one-gauge-out), not truth-referenced. Correct statement:
-   *"consistent with the gauge network to 0.76 m MAE"*.
+   *"consistent with the gauge network to about 0.75 m MAE"* — a gauge-spline diagnostic, not
+the written FwDET raster (which scores about 5 m).
 2. **In-channel depth is flood rise above baseflow, not depth above the bed.** Near-infrared
    lidar does not penetrate water, so the DEM holds the low-flow surface inside the channel.
    Bathymetry does not exist in this dataset.

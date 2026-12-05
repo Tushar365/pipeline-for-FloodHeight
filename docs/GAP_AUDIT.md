@@ -73,8 +73,9 @@ The satellite surface does **not** replace gauges on this reach. Measured:
 
 | Test | MAE |
 |---|---:|
-| Gauges alone, no satellite | 0.73 m |
-| Full pipeline | 0.76 m |
+| Gauge spline, 6 gauges, no satellite | 0.73 m |
+| Same spline, 5 gauges (Thompson skipped) | **0.77 m** |
+| FwDET — the raster actually written | **5.10 m** (1 gauge) |
 | Satellite with a shoreline gap | **5.07 m** (worst 18.1 m) |
 
 Extent reconciliation: the earlier "2x discrepancy" against FINAL_REPORT.md was two
@@ -146,7 +147,7 @@ series or replace the gauges. Evidence and method: `GROUND_TRUTH.md` §4.3.
 | Full 5-scene run | 135 s (measured on the extended 20.9 Mpx grid) |
 | Deterministic | yes, identical SHA-256 |
 | Extent in-reach | 349 km² / 160 km² (GFM) |
-| Channel WSE held-out | ME −0.29 m, MAE **0.76 m** (near_crest, spline) |
+| Channel prior held out (diagnostic, not written) | ME −0.29 m, MAE **0.77 m**, n=5 |
 
 The 4 warnings are all expected and documented: `sar_rise` (4/6 gauges by design),
 two `permanent_water_*` families (the old 40 °N tiles are still on disk alongside the new
