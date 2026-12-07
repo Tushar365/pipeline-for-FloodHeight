@@ -106,33 +106,23 @@ def plot_map(data: np.ndarray, title: str, cmap: str, cbar_label: str,
 
 
 def gauge_table(wse: np.ndarray, grid: CanonicalGrid, reference: dict,
-                filename: str) -> tuple[list[dict], list[float]]:
-    """Compare the map's WSE with USGS gauge readings at the same image date."""
+                filename: str) -> tuple[list[dict], list[float], int]:
+    """Compare the map WSE with USGS gauge readings; return only compared gauges."""
     observed = reference["observed_wse_m"][filename]
     rows, differences = [], []
     for gauge in reference["gauges"]:
-        xs, ys = warp_points("EPSG:4326", grid.crs, [gauge["lon"]], [gauge["lat"]])
-        col = int((xs[0] - grid.left) / grid.res)
-        row = int((grid.top - ys[0]) / grid.res)
-        in_window = 0 <= row < grid.height and 0 <= col < grid.width
-        predicted = (sample_raster_at(wse, grid, gauge["lat"], gauge["lon"])
-                     if in_window else float("nan"))
-        if np.isfinite(predicted):
-            difference = float(predicted - observed[gauge["site"]])
-            differences.append(difference)
-            predicted_text, difference_text, status = (
-                f"{predicted:.2f}", f"{difference:+.2f}", "compared")
-        else:
-            predicted_text, difference_text = "-", "-"
-            status = "outside demo window" if not in_window else "no water at gauge pixel"
+        predicted = sample_raster_at(wse, grid, gauge["lat"], gauge["lon"])
+        if not np.isfinite(predicted):
+            continue  # gauge outside this window, or no water at its pixel
+        difference = float(predicted - observed[gauge["site"]])
+        differences.append(difference)
         rows.append({
             "Gauge": gauge["name"], "USGS site": gauge["site"],
             "Observed at image date (m)": f"{observed[gauge['site']]:.2f}",
-            "Map prediction (m)": predicted_text,
-            "Difference (m)": difference_text,
-            "Status": status,
+            "Map prediction (m)": f"{predicted:.2f}",
+            "Difference (m)": f"{difference:+.2f}",
         })
-    return rows, differences
+    return rows, differences, len(reference["gauges"])
 
 
 st.title("Flood Height from Satellite Imagery")
@@ -224,22 +214,22 @@ else:
     )
 
     st.subheader("How close is this to reality?")
-    rows, differences = gauge_table(wse, grid, reference, filename)
+    rows, differences, n_gauges = gauge_table(wse, grid, reference, filename)
     if differences:
         absolute = np.abs(differences)
         r1, r2, r3 = st.columns(3)
-        r1.metric("Gauges compared", f"{len(differences)} of {len(rows)}")
+        r1.metric("Gauges compared", f"{len(differences)} of {n_gauges}")
         r2.metric("Mean abs. difference", f"{absolute.mean():.2f} m")
         r3.metric("Worst difference", f"{absolute.max():.2f} m")
-    st.dataframe(rows, hide_index=True)
-    if differences:
+        st.dataframe(rows, hide_index=True)
         inside = len(differences)
         verb = "gauge falls" if inside == 1 else "gauges fall"
         st.caption(
-            f"{inside} of {len(rows)} {verb} inside this 12.6 x 13.7 km window. "
-            "\"Difference\" is map minus gauge; the other gauges are outside the window "
-            "and have no map prediction, so they are context only. Gauges read the river "
-            "channel, where a satellite mask plus a bare-earth DEM is weakest."
+            f"Only the {inside} USGS {verb} inside this 12.6 x 13.7 km window. "
+            "\"Difference\" is map minus gauge; the other "
+            f"{n_gauges - inside} reach gauges are outside the window and are not shown. "
+            "Gauges read the river channel, where a satellite mask plus a bare-earth "
+            "DEM is weakest."
         )
     else:
         st.caption("No USGS gauge inside this window had a valid map prediction.")
