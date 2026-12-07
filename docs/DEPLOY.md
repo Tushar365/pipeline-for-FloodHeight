@@ -31,9 +31,21 @@ automatically.
 - No secrets or environment variables are required.
 - All demo rasters are bundled in `app_data/`, so no external downloads occur at
   runtime.
-- The demo has no uploads: all three masks and the DEM are bundled in
-  `app_data/` on one EPSG:32614 grid (685 x 630, 20 m pixels; approximately
-  47.865–47.991 N, 97.128–96.955 W).
-- The gauge comparison reads `app_data/gauge_check.json`, which holds the
-  observed USGS readings at each image date. Refresh those numbers from
-  `outputs/runs/rr2023_v1/validation/*.json` if the run changes.
+- The demo has no uploads. Everything is bundled in `app_data/` on one
+  EPSG:32614 grid (685 x 630, 20 m pixels; approximately 47.865–47.991 N,
+  97.128–96.955 W):
+
+  | File | What it is |
+  |---|---|
+  | `fargo_dem_ground_elevation.tif` | USGS 3DEP ground elevation (float32, metres) |
+  | `fargo_flood_mask_2023-04-26_near_crest.tif` | flood extent at the 2023-04-26 peak |
+  | `fargo_flood_mask_2023-05-08_falling_limb.tif` | flood extent on the 2023-05-08 recession |
+  | `fargo_flood_mask_2023-04-26_gfm_raw.tif` | unfiltered GFM extent for the same peak |
+  | `fargo_fwdet_boundary_barrier.tif` | shoreline cells FwDET must not sample |
+  | `fargo_usgs_gauge_reference.json` | observed gauge readings at each image date |
+
+- The app computes only when you press **Detect flood height and depth**. It runs
+  the real pipeline stage (`filter_disconnected` → `coastal_filter` →
+  `compute_wse_edt`); it does not reimplement FwDET.
+- The gauge comparison reads `fargo_usgs_gauge_reference.json`. Refresh those
+  numbers from `outputs/runs/rr2023_v1/validation/*.json` if the run changes.
