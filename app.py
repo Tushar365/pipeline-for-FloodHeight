@@ -60,9 +60,10 @@ def read_mask(path: str) -> np.ndarray:
 def validate_upload(data: bytes, dem_transform: tuple[float, ...], dem_crs: str,
                     dem_shape: tuple[int, int]) -> tuple[np.ndarray | None, str | None]:
     """Read an upload only if it is exactly on the bundled Fargo grid."""
+    dem_epsg = int(dem_crs.split(":")[1])
     try:
         with rasterio.open(io.BytesIO(data)) as ds:
-            if ds.crs is None or ds.crs.to_string() != dem_crs:
+            if ds.crs is None or ds.crs.to_epsg() != dem_epsg:
                 return None, f"CRS is {ds.crs or 'missing'}; the demo grid is {dem_crs}."
             if (ds.height, ds.width) != dem_shape:
                 return None, (f"shape is {ds.height} x {ds.width}; the demo grid is "
@@ -106,14 +107,15 @@ upload = st.sidebar.file_uploader("Or upload a GeoTIFF mask", type=["tif", "tiff
 dem, dem_transform, dem_crs, dem_width, dem_height = load_dem(str(DEM_PATH))
 dem_shape = (dem_height, dem_width)
 
-mask = read_mask(str(DEMOS[choice]))
-source_label = choice
 upload_error = None
+source_label = choice
 if upload is not None:
     mask, upload_error = validate_upload(
         upload.getvalue(), dem_transform, dem_crs, dem_shape
     )
     source_label = f"Uploaded mask: {upload.name}"
+else:
+    mask = read_mask(str(DEMOS[choice]))
 
 if upload_error:
     st.error(
