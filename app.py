@@ -20,9 +20,9 @@ from flooddepth.stages.s03_fwdet import compute_wse_edt, filter_disconnected  # 
 
 DEM_PATH = ROOT / "app_data" / "dem_fargo.tif"
 DEMOS = {
-    "2023-04-26 - near crest (Sentinel-1 run mask)": ROOT / "app_data" / "demo_apr26.tif",
-    "2023-05-08 - falling limb (Sentinel-1 run mask)": ROOT / "app_data" / "demo_may08.tif",
-    "2023-04-26 - GFM flood extent": ROOT / "app_data" / "demo_gfm.tif",
+    "2023-04-26 - near-crest extent (filtered)": ROOT / "app_data" / "demo_apr26.tif",
+    "2023-05-08 - falling-limb extent (filtered)": ROOT / "app_data" / "demo_may08.tif",
+    "2023-04-26 - GFM raw extent": ROOT / "app_data" / "demo_gfm.tif",
 }
 DISCLAIMER = (
     "Demo output. Water surface validated against six USGS gauges to 0.73 m where "
@@ -102,6 +102,8 @@ def plot_map(data: np.ndarray, title: str, cmap: str, barrier_label: str):
 st.title("Flood Height from Satellite Imagery")
 st.sidebar.header("Flood mask")
 choice = st.sidebar.selectbox("Bundled demo masks", list(DEMOS))
+st.sidebar.caption("Demo window: 12.6 x 13.7 km on the Red River, EPSG:32614.")
+st.sidebar.caption("Masks: Copernicus GFM. DEM: USGS 3DEP 10 m.")
 upload = st.sidebar.file_uploader("Or upload a GeoTIFF mask", type=["tif", "tiff"])
 
 dem, dem_transform, dem_crs, dem_width, dem_height = load_dem(str(DEM_PATH))
@@ -160,7 +162,7 @@ else:
             mime="image/tiff",
         )
     else:
-        st.warning("No flood pixels fall inside the Fargo demo window for this mask.")
+        st.warning("No depth could be computed for this mask in the demo window.")
 
 st.caption(DISCLAIMER)
 

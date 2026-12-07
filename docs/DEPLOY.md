@@ -32,4 +32,5 @@ automatically.
 - All demo rasters are bundled in `app_data/`, so no external downloads occur at
   runtime.
 - Uploaded masks must already match the bundled Fargo DEM grid
-  (EPSG:32614, 685 x 630, 20 m pixels). The demo intentionally does not resample.
+  (EPSG:32614, 685 x 630, 20 m pixels; approximately 47.865–47.991 N,
+  97.128–96.955 W). The demo intentionally does not resample.
