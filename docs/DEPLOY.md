@@ -31,6 +31,9 @@ automatically.
 - No secrets or environment variables are required.
 - All demo rasters are bundled in `app_data/`, so no external downloads occur at
   runtime.
-- Uploaded masks must already match the bundled Fargo DEM grid
-  (EPSG:32614, 685 x 630, 20 m pixels; approximately 47.865–47.991 N,
-  97.128–96.955 W). The demo intentionally does not resample.
+- The demo has no uploads: all three masks and the DEM are bundled in
+  `app_data/` on one EPSG:32614 grid (685 x 630, 20 m pixels; approximately
+  47.865–47.991 N, 97.128–96.955 W).
+- The gauge comparison reads `app_data/gauge_check.json`, which holds the
+  observed USGS readings at each image date. Refresh those numbers from
+  `outputs/runs/rr2023_v1/validation/*.json` if the run changes.

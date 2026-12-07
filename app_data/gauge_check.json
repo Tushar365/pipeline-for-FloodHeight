@@ -1,0 +1,69 @@
+{
+  "parameter": "USGS NWIS 63160 water level above NAVD 1988, feet converted to metres",
+  "source": "outputs/runs/rr2023_v1/validation/{near_crest,falling_limb}_gauges.json",
+  "note": "Observed values are linearly interpolated to each image time.",
+  "gauges": [
+    {
+      "site": "05054000",
+      "name": "Fargo, ND",
+      "lat": 46.861111,
+      "lon": -96.783333
+    },
+    {
+      "site": "05062130",
+      "name": "Georgetown, MN",
+      "lat": 47.092756,
+      "lon": -96.818
+    },
+    {
+      "site": "05064500",
+      "name": "Halstad, MN",
+      "lat": 47.351944,
+      "lon": -96.843333
+    },
+    {
+      "site": "05070000",
+      "name": "Thompson, ND",
+      "lat": 47.758889,
+      "lon": -96.943611
+    },
+    {
+      "site": "05082500",
+      "name": "Grand Forks, ND",
+      "lat": 47.926944,
+      "lon": -97.028889
+    },
+    {
+      "site": "05083500",
+      "name": "Oslo, MN",
+      "lat": 48.193889,
+      "lon": -97.140278
+    }
+  ],
+  "observed_wse_m": {
+    "demo_apr26.tif": {
+      "05054000": 271.29,
+      "05062130": 267.248,
+      "05064500": 262.345,
+      "05070000": 253.834,
+      "05082500": 250.14,
+      "05083500": 246.864
+    },
+    "demo_may08.tif": {
+      "05054000": 268.919,
+      "05062130": 263.606,
+      "05064500": 257.919,
+      "05070000": 248.854,
+      "05082500": 246.635,
+      "05083500": 244.998
+    },
+    "demo_gfm.tif": {
+      "05054000": 271.29,
+      "05062130": 267.248,
+      "05064500": 262.345,
+      "05070000": 253.834,
+      "05082500": 250.14,
+      "05083500": 246.864
+    }
+  }
+}
